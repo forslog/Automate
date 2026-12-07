@@ -165,6 +165,9 @@ test('Android Studio project generator emits complete Gradle project and valid Z
   assert.ok(files.appBuildGradleKts.includes('project.findProperty("versionName")'));
   assert.ok(files.gradleProperties.includes('android.useAndroidX=true'));
   assert.ok(files.manifestXml.includes('BIND_ACCESSIBILITY_SERVICE'));
+  assert.ok(files.manifestXml.includes('android:icon="@mipmap/ic_launcher"'));
+  assert.ok(files.icLauncherXml.includes('<adaptive-icon'));
+  assert.ok(files.icLauncherForegroundXml.includes('#FDE047'));
   assert.ok(files.scriptJson.includes('"rootRequired": false'));
 
   const zipBytes = buildAndroidProjectZip(
@@ -180,16 +183,20 @@ test('Android Studio project generator emits complete Gradle project and valid Z
   const textPayload = decoder.decode(zipBytes);
   assert.ok(textPayload.includes('MainActivity.kt'));
   assert.ok(textPayload.includes('gradle.properties'));
+  assert.ok(textPayload.includes('mipmap-anydpi-v26/ic_launcher.xml'));
+  assert.ok(textPayload.includes('drawable/ic_launcher_foreground.xml'));
   assert.ok(textPayload.includes('app/build.gradle.kts'));
   assert.ok(textPayload.includes('.github/workflows/ci-cd.yml'));
 });
 
-test('CI/CD workflow generator builds versioned APKs and publishes website', () => {
+test('CI/CD workflow generator builds signed versioned APKs and publishes website', () => {
   const pagesYaml = generateCiCdWorkflowYaml(DEFAULT_CICD_CONFIG);
   assert.ok(pagesYaml.includes('actions/upload-pages-artifact@v4'));
   assert.ok(pagesYaml.includes('needs: prepare-pages'));
   assert.ok(pagesYaml.includes('actions/deploy-pages@v4'));
-  assert.ok(pagesYaml.includes('gradle -p android assembleDebug'));
+  assert.ok(pagesYaml.includes('gradle -p android assembleRelease'));
+  assert.ok(pagesYaml.includes('apksigner'));
+  assert.ok(pagesYaml.includes('keytool -genkeypair'));
   assert.ok(pagesYaml.includes('droidflow-automation-v'));
   assert.ok(pagesYaml.includes('sha256sum *.apk'));
   assert.equal(pagesYaml.includes('cache: "npm"'), false);
@@ -207,14 +214,13 @@ test('CI/CD workflow generator builds versioned APKs and publishes website', () 
   );
   assert.equal(pagesYaml.includes('packages: tools'), false);
 
-  const signedCloudflareYaml = generateCiCdWorkflowYaml({
+  const debugCloudflareYaml = generateCiCdWorkflowYaml({
     ...DEFAULT_CICD_CONFIG,
-    buildSignedRelease: true,
+    buildSignedRelease: false,
     webDeployTarget: 'cloudflare-pages',
     versionPrefix: '2.3',
   });
-  assert.ok(signedCloudflareYaml.includes('assembleRelease'));
-  assert.ok(signedCloudflareYaml.includes('ANDROID_KEYSTORE_BASE64'));
-  assert.ok(signedCloudflareYaml.includes('cloudflare/wrangler-action@v3'));
-  assert.ok(signedCloudflareYaml.includes('VNAME="2.3.${{ github.run_number }}"'));
+  assert.ok(debugCloudflareYaml.includes('assembleDebug'));
+  assert.ok(debugCloudflareYaml.includes('cloudflare/wrangler-action@v3'));
+  assert.ok(debugCloudflareYaml.includes('VNAME="2.3.${{ github.run_number }}"'));
 });

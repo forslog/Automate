@@ -22,6 +22,8 @@ type FileTab =
   | 'scriptRunnerKotlin'
   | 'accessibilityConfigXml'
   | 'manifestXml'
+  | 'icLauncherXml'
+  | 'icLauncherForegroundXml'
   | 'appBuildGradleKts'
   | 'scriptJson';
 
@@ -50,6 +52,16 @@ const FILE_TABS: Array<{ key: FileTab; label: string; filename: string }> = [
     key: 'manifestXml',
     label: 'AndroidManifest.xml',
     filename: 'AndroidManifest.xml',
+  },
+  {
+    key: 'icLauncherXml',
+    label: 'mipmap-anydpi-v26/ic_launcher.xml',
+    filename: 'ic_launcher.xml',
+  },
+  {
+    key: 'icLauncherForegroundXml',
+    label: 'drawable/ic_launcher_foreground.xml',
+    filename: 'ic_launcher_foreground.xml',
   },
   {
     key: 'appBuildGradleKts',
@@ -116,16 +128,24 @@ export const KotlinExportView: React.FC<KotlinExportViewProps> = ({
   return (
     <div className="flex flex-col gap-5 sm:gap-6">
       <div className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-start sm:items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
-            <h2 className="text-sm font-semibold text-slate-900">
-              Projet Android Studio complet (Kotlin · AccessibilityService sans root)
-            </h2>
+        <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+          <img
+            src="/src/assets/images/droidflow_app_icon_1796653522624.jpg"
+            alt="Icône DroidFlow Automation"
+            referrerPolicy="no-referrer"
+            className="w-12 h-12 rounded-2xl object-cover border border-slate-200 shadow-xs shrink-0"
+          />
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-start sm:items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+              <h2 className="text-sm font-semibold text-slate-900">
+                Projet Android Studio complet (Kotlin · AccessibilityService sans root)
+              </h2>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Inclut l’icône adaptative Android, MainActivity edge-to-edge safe-area, le service Kotlin et votre scénario « {script.name} ».
+            </p>
           </div>
-          <p className="text-xs text-slate-600 leading-relaxed">
-            Inclut le projet Gradle complet, MainActivity avec bouton d’activation Paramètres Accessibilité, le service Kotlin et votre scénario « {script.name} ».
-          </p>
         </div>
 
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">

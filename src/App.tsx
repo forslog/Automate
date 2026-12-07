@@ -496,9 +496,15 @@ export default function App() {
               e.preventDefault();
               setActiveView('editor');
             }}
-            className="text-base sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2.5 text-base sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
           >
-            DroidFlow Studio
+            <img
+              src="/src/assets/images/droidflow_app_icon_1796653522624.jpg"
+              alt="Icône DroidFlow Studio"
+              referrerPolicy="no-referrer"
+              className="w-8 h-8 rounded-xl object-cover shadow-xs border border-slate-200/80 shrink-0"
+            />
+            <span>DroidFlow Studio</span>
           </a>
 
           <nav

@@ -16,7 +16,7 @@ export const DEFAULT_CICD_CONFIG: CiCdConfig = {
   branchName: 'main',
   versionPrefix: '1.0',
   androidProjectDir: 'android',
-  buildSignedRelease: false,
+  buildSignedRelease: true,
   webDeployTarget: 'github-pages',
   createGitHubRelease: true,
 };
@@ -27,29 +27,49 @@ export function generateCiCdWorkflowYaml(config: CiCdConfig): string {
   const projectDir = config.androidProjectDir.trim() || 'android';
   const isRootAndroid = projectDir === '.';
   const gradlePrefix = isRootAndroid ? '' : ` -p ${projectDir}`;
+  const keystorePath = isRootAndroid
+    ? 'app/release-keystore.jks'
+    : `${projectDir}/app/release-keystore.jks`;
   const apkOutputDir = isRootAndroid
     ? 'app/build/outputs/apk'
     : `${projectDir}/app/build/outputs/apk`;
 
   const signingStep = config.buildSignedRelease
     ? `
-      - name: Décoder le Keystore de signature Android
-        if: \${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
-        run: |
-          echo "\${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > ${isRootAndroid ? 'app' : `${projectDir}/app`}/release-keystore.jks
-
-      - name: Compiler l’APK Release versionné
+      - name: Préparer le Keystore de signature Android
         env:
-          ANDROID_KEYSTORE_PASSWORD: \${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: \${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: \${{ secrets.ANDROID_KEY_PASSWORD }}
+          SECRET_KEYSTORE_B64: \${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SECRET_STORE_PASS: \${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SECRET_KEY_ALIAS: \${{ secrets.ANDROID_KEY_ALIAS }}
+          SECRET_KEY_PASS: \${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$SECRET_KEYSTORE_B64" ]; then
+            echo "$SECRET_KEYSTORE_B64" | base64 -d > ${keystorePath}
+            echo "ANDROID_KEYSTORE_PASSWORD=$SECRET_STORE_PASS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=$SECRET_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=$SECRET_KEY_PASS" >> "$GITHUB_ENV"
+          else
+            EPHEMERAL_PASS=$(openssl rand -hex 16)
+            echo "::add-mask::$EPHEMERAL_PASS"
+            keytool -genkeypair -v -keystore ${keystorePath} \\
+              -alias droidflow-release -keyalg RSA -keysize 2048 -validity 10000 \\
+              -storepass "$EPHEMERAL_PASS" -keypass "$EPHEMERAL_PASS" \\
+              -dname "CN=DroidFlow Automation, OU=Mobile, O=DroidFlow, L=Paris, C=FR"
+            echo "ANDROID_KEYSTORE_PASSWORD=$EPHEMERAL_PASS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=droidflow-release" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=$EPHEMERAL_PASS" >> "$GITHUB_ENV"
+          fi
+
+      - name: Compiler l’APK Release signé & versionné
         run: |
           gradle${gradlePrefix} assembleRelease \\
             -PversionCode=\${{ steps.version.outputs.version_code }} \\
             -PversionName=\${{ steps.version.outputs.version_name }}
           mkdir -p artifacts/apk
           APK_PATH=$(find ${apkOutputDir}/release -name "*.apk" | head -n 1)
-          cp "$APK_PATH" "artifacts/apk/droidflow-automation-v\${{ steps.version.outputs.version_name }}.apk"`
+          test -n "$APK_PATH"
+          cp "$APK_PATH" "artifacts/apk/droidflow-automation-v\${{ steps.version.outputs.version_name }}.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "artifacts/apk/droidflow-automation-v\${{ steps.version.outputs.version_name }}.apk"`
     : `
       - name: Compiler l’APK versionné
         run: |

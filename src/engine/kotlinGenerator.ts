@@ -16,6 +16,10 @@ export interface GeneratedAndroidFiles {
   activityMainXml: string;
   accessibilityConfigXml: string;
   manifestXml: string;
+  icLauncherXml: string;
+  icLauncherRoundXml: string;
+  icLauncherBackgroundXml: string;
+  icLauncherForegroundXml: string;
   appBuildGradleKts: string;
   rootBuildGradleKts: string;
   settingsGradleKts: string;
@@ -558,7 +562,9 @@ ${policy.allowedPackages.map((pkg) => `        <package android:name="${pkg}" />
 
     <application
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Material3.DayNight.NoActionBar">
 
@@ -584,6 +590,102 @@ ${policy.allowedPackages.map((pkg) => `        <package android:name="${pkg}" />
         </service>
     </application>
 </manifest>
+`;
+
+  const icLauncherXml = `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>
+`;
+
+  const icLauncherRoundXml = `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>
+`;
+
+  const icLauncherBackgroundXml = `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M0,0h108v108h-108z" />
+    <path
+        android:fillColor="#1E293B"
+        android:fillAlpha="0.65"
+        android:pathData="M54,54m-46,0a46,46 0,1 1,92 0a46,46 0,1 1,-92 0" />
+</vector>
+`;
+
+  const icLauncherForegroundXml = `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Antennae -->
+    <path
+        android:fillColor="#475569"
+        android:pathData="M37,33 L39.5,24.5 L43,24.5 L44.5,32 Z" />
+    <path
+        android:fillColor="#1E293B"
+        android:pathData="M41.2,24.5m-2,0a2,2 0,1 0,4 0a2,2 0,1 0,-4 0" />
+    <path
+        android:fillColor="#475569"
+        android:pathData="M63.5,32 L65,24.5 L68.5,24.5 L71,33 Z" />
+    <path
+        android:fillColor="#1E293B"
+        android:pathData="M66.8,24.5m-2,0a2,2 0,1 0,4 0a2,2 0,1 0,-4 0" />
+
+    <!-- Side ear pods -->
+    <path
+        android:fillColor="#64748B"
+        android:pathData="M24,47 C22.5,47 22,50 22,54 C22,58 22.5,61 24,61 L28,61 L28,47 Z" />
+    <path
+        android:fillColor="#64748B"
+        android:pathData="M80,47 L84,47 C85.5,47 86,50 86,54 C86,58 85.5,61 84,61 L80,61 Z" />
+
+    <!-- Metallic charcoal robot head bezel -->
+    <path
+        android:fillColor="#64748B"
+        android:pathData="M40,30 L68,30 C75.2,30 81,35.8 81,43 L81,65 C81,72.2 75.2,78 68,78 L40,78 C32.8,78 27,72.2 27,65 L27,43 C27,35.8 32.8,30 40,30 Z" />
+    <path
+        android:fillColor="#334155"
+        android:pathData="M41,32 L67,32 C73.6,32 79,37.4 79,44 L79,64 C79,70.6 73.6,76 67,76 L41,76 C34.4,76 29,70.6 29,64 L29,44 C29,37.4 34.4,32 41,32 Z" />
+
+    <!-- Glossy black LED visor screen -->
+    <path
+        android:fillColor="#090D16"
+        android:pathData="M42,36 L66,36 C71,36 75,40 75,45 L75,63 C75,68 71,72 66,72 L42,72 C37,72 33,68 33,63 L33,45 C33,40 37,36 42,36 Z" />
+
+    <!-- Glowing yellow eyes -->
+    <path
+        android:fillColor="#FACC15"
+        android:fillAlpha="0.28"
+        android:pathData="M44.5,51.5m-6.5,0a6.5,6.5 0,1 0,13 0a6.5,6.5 0,1 0,-13 0" />
+    <path
+        android:fillColor="#FDE047"
+        android:pathData="M44.5,51.5m-4.8,0a4.8,4.8 0,1 0,9.6 0a4.8,4.8 0,1 0,-9.6 0" />
+    <path
+        android:fillColor="#FACC15"
+        android:fillAlpha="0.28"
+        android:pathData="M63.5,51.5m-6.5,0a6.5,6.5 0,1 0,13 0a6.5,6.5 0,1 0,-13 0" />
+    <path
+        android:fillColor="#FDE047"
+        android:pathData="M63.5,51.5m-4.8,0a4.8,4.8 0,1 0,9.6 0a4.8,4.8 0,1 0,-9.6 0" />
+
+    <!-- Glowing yellow smile -->
+    <path
+        android:pathData="M48.5,60.5 Q54,66.2 59.5,60.5"
+        android:strokeColor="#FDE047"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.2" />
+</vector>
 `;
 
   const stringsXml = `<?xml version="1.0" encoding="utf-8"?>
@@ -737,6 +839,10 @@ Le fichier \`.github/workflows/ci-cd.yml\` compile automatiquement des APK versi
     activityMainXml,
     accessibilityConfigXml,
     manifestXml,
+    icLauncherXml,
+    icLauncherRoundXml,
+    icLauncherBackgroundXml,
+    icLauncherForegroundXml,
     appBuildGradleKts,
     rootBuildGradleKts,
     settingsGradleKts,
@@ -781,6 +887,22 @@ export function buildAndroidProjectZip(
     {
       path: 'app/src/main/res/xml/accessibility_service_config.xml',
       content: files.accessibilityConfigXml,
+    },
+    {
+      path: 'app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml',
+      content: files.icLauncherXml,
+    },
+    {
+      path: 'app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml',
+      content: files.icLauncherRoundXml,
+    },
+    {
+      path: 'app/src/main/res/drawable/ic_launcher_background.xml',
+      content: files.icLauncherBackgroundXml,
+    },
+    {
+      path: 'app/src/main/res/drawable/ic_launcher_foreground.xml',
+      content: files.icLauncherForegroundXml,
     },
     {
       path: 'app/src/main/res/values/strings.xml',

@@ -30,6 +30,13 @@ const fileMap: Record<string, string> = {
   'app/src/main/res/layout/activity_main.xml': files.activityMainXml,
   'app/src/main/res/xml/accessibility_service_config.xml':
     files.accessibilityConfigXml,
+  'app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml': files.icLauncherXml,
+  'app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml':
+    files.icLauncherRoundXml,
+  'app/src/main/res/drawable/ic_launcher_background.xml':
+    files.icLauncherBackgroundXml,
+  'app/src/main/res/drawable/ic_launcher_foreground.xml':
+    files.icLauncherForegroundXml,
   'app/src/main/res/values/strings.xml': files.stringsXml,
   'droidflow-script.json': files.scriptJson,
 };

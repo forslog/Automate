@@ -99,14 +99,40 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Compiler l’APK versionné
+      - name: Préparer le Keystore de signature Android
+        env:
+          SECRET_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SECRET_STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SECRET_KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          gradle -p android assembleDebug \
+          if [ -n "$SECRET_KEYSTORE_B64" ]; then
+            echo "$SECRET_KEYSTORE_B64" | base64 -d > android/app/release-keystore.jks
+            echo "ANDROID_KEYSTORE_PASSWORD=$SECRET_STORE_PASS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=$SECRET_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=$SECRET_KEY_PASS" >> "$GITHUB_ENV"
+          else
+            EPHEMERAL_PASS=$(openssl rand -hex 16)
+            echo "::add-mask::$EPHEMERAL_PASS"
+            keytool -genkeypair -v -keystore android/app/release-keystore.jks \
+              -alias droidflow-release -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$EPHEMERAL_PASS" -keypass "$EPHEMERAL_PASS" \
+              -dname "CN=DroidFlow Automation, OU=Mobile, O=DroidFlow, L=Paris, C=FR"
+            echo "ANDROID_KEYSTORE_PASSWORD=$EPHEMERAL_PASS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=droidflow-release" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=$EPHEMERAL_PASS" >> "$GITHUB_ENV"
+          fi
+
+      - name: Compiler l’APK Release signé & versionné
+        run: |
+          gradle -p android assembleRelease \
             -PversionCode=${{ steps.version.outputs.version_code }} \
             -PversionName=${{ steps.version.outputs.version_name }}
           mkdir -p artifacts/apk
-          APK_PATH=$(find android/app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          APK_PATH=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          test -n "$APK_PATH"
           cp "$APK_PATH" "artifacts/apk/droidflow-automation-v${{ steps.version.outputs.version_name }}.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "artifacts/apk/droidflow-automation-v${{ steps.version.outputs.version_name }}.apk"
 
       - name: Générer l’empreinte SHA-256
         run: |
