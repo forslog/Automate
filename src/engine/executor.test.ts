@@ -158,6 +158,7 @@ test('Android Studio project generator emits complete Gradle project and valid Z
   assert.ok(files.mainActivityKotlin.includes('ACTION_ACCESSIBILITY_SETTINGS'));
   assert.ok(files.appBuildGradleKts.includes('minSdk = 26'));
   assert.ok(files.appBuildGradleKts.includes('project.findProperty("versionName")'));
+  assert.ok(files.gradleProperties.includes('android.useAndroidX=true'));
   assert.ok(files.manifestXml.includes('BIND_ACCESSIBILITY_SERVICE'));
   assert.ok(files.scriptJson.includes('"rootRequired": false'));
 
@@ -173,6 +174,7 @@ test('Android Studio project generator emits complete Gradle project and valid Z
   const decoder = new TextDecoder();
   const textPayload = decoder.decode(zipBytes);
   assert.ok(textPayload.includes('MainActivity.kt'));
+  assert.ok(textPayload.includes('gradle.properties'));
   assert.ok(textPayload.includes('app/build.gradle.kts'));
   assert.ok(textPayload.includes('.github/workflows/ci-cd.yml'));
 });
@@ -185,6 +187,9 @@ test('CI/CD workflow generator builds versioned APKs and publishes website', () 
   assert.ok(pagesYaml.includes('sha256sum *.apk'));
   assert.equal(pagesYaml.includes('cache: "npm"'), false);
   assert.ok(pagesYaml.includes('npm install --legacy-peer-deps'));
+  assert.ok(pagesYaml.includes('platforms;android-35'));
+  assert.ok(pagesYaml.includes('build-tools;35.0.0'));
+  assert.equal(pagesYaml.includes('packages: tools'), false);
 
   const signedCloudflareYaml = generateCiCdWorkflowYaml({
     ...DEFAULT_CICD_CONFIG,

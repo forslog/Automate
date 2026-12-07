@@ -17,6 +17,7 @@ const files = generateAndroidProjectFiles(
 const fileMap: Record<string, string> = {
   'README.md': files.readmeMd,
   'settings.gradle.kts': files.settingsGradleKts,
+  'gradle.properties': files.gradleProperties,
   'build.gradle.kts': files.rootBuildGradleKts,
   'app/build.gradle.kts': files.appBuildGradleKts,
   'app/src/main/AndroidManifest.xml': files.manifestXml,

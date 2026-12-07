@@ -19,6 +19,7 @@ export interface GeneratedAndroidFiles {
   appBuildGradleKts: string;
   rootBuildGradleKts: string;
   settingsGradleKts: string;
+  gradleProperties: string;
   stringsXml: string;
   cicdWorkflowYaml: string;
   readmeMd: string;
@@ -638,6 +639,11 @@ rootProject.name = "DroidFlowAutomation"
 include(":app")
 `;
 
+  const gradleProperties = `org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+android.useAndroidX=true
+android.nonTransitiveRClass=true
+`;
+
   const cicdWorkflowYaml = generateCiCdWorkflowYaml({
     ...DEFAULT_CICD_CONFIG,
     androidProjectDir: '.',
@@ -687,6 +693,7 @@ Le fichier \`.github/workflows/ci-cd.yml\` compile automatiquement des APK versi
     appBuildGradleKts,
     rootBuildGradleKts,
     settingsGradleKts,
+    gradleProperties,
     stringsXml,
     cicdWorkflowYaml,
     readmeMd,
@@ -704,6 +711,7 @@ export function buildAndroidProjectZip(
     { path: 'README.md', content: files.readmeMd },
     { path: '.github/workflows/ci-cd.yml', content: files.cicdWorkflowYaml },
     { path: 'settings.gradle.kts', content: files.settingsGradleKts },
+    { path: 'gradle.properties', content: files.gradleProperties },
     { path: 'build.gradle.kts', content: files.rootBuildGradleKts },
     { path: 'app/build.gradle.kts', content: files.appBuildGradleKts },
     { path: 'app/src/main/AndroidManifest.xml', content: files.manifestXml },
