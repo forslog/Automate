@@ -184,7 +184,7 @@ test('CI/CD workflow generator builds versioned APKs and publishes website', () 
   assert.ok(pagesYaml.includes('droidflow-automation-v'));
   assert.ok(pagesYaml.includes('sha256sum *.apk'));
   assert.equal(pagesYaml.includes('cache: "npm"'), false);
-  assert.ok(pagesYaml.includes('npm install'));
+  assert.ok(pagesYaml.includes('npm install --legacy-peer-deps'));
 
   const signedCloudflareYaml = generateCiCdWorkflowYaml({
     ...DEFAULT_CICD_CONFIG,

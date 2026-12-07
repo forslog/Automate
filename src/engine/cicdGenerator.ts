@@ -77,9 +77,9 @@ export function generateCiCdWorkflowYaml(config: CiCdConfig): string {
       - name: Installer les dépendances
         run: |
           if [ -f package-lock.json ]; then
-            npm ci
+            npm ci --legacy-peer-deps
           else
-            npm install
+            npm install --legacy-peer-deps
           fi
 
       - name: Exécuter les tests unitaires
@@ -112,9 +112,9 @@ export function generateCiCdWorkflowYaml(config: CiCdConfig): string {
       - name: Générer les sources Android Kotlin
         run: |
           if [ -f package-lock.json ]; then
-            npm ci
+            npm ci --legacy-peer-deps
           else
-            npm install
+            npm install --legacy-peer-deps
           fi
           npx tsx scripts/generate-android-project.ts
 `;
