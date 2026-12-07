@@ -129,13 +129,14 @@ export function generateCiCdWorkflowYaml(config: CiCdConfig): string {
         with:
           node-version: "22"
 
-      - name: Générer les sources Android Kotlin
+      - name: Générer les sources Android Kotlin & Studio Web embarqué
         run: |
           if [ -f package-lock.json ]; then
             npm ci --legacy-peer-deps
           else
             npm install --legacy-peer-deps
           fi
+          VITE_BASE_PATH=/assets/web/ npm run build
           npx tsx scripts/generate-android-project.ts
 `;
 

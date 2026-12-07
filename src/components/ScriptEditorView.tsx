@@ -9,6 +9,11 @@ import {
   Power,
 } from 'lucide-react';
 import { SIMULATED_APPS } from '../engine/presets';
+import {
+  inferSelectorFromCapturedNode,
+  type CapturedAndroidNode,
+  type InstalledAndroidApp,
+} from '../engine/androidBridge';
 import type {
   AutomationScript,
   AutomationStep,
@@ -36,6 +41,8 @@ interface ScriptEditorViewProps {
   logs: ExecutionLogEntry[];
   onClearLogs: () => void;
   mobileTab?: 'script' | 'simulator' | 'logs';
+  installedApps?: InstalledAndroidApp[];
+  capturedNodes?: CapturedAndroidNode[];
 }
 
 const STEP_TYPE_LABELS: Record<StepType, string> = {
@@ -67,6 +74,8 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
   logs,
   onClearLogs,
   mobileTab = 'script',
+  installedApps = [],
+  capturedNodes = [],
 }) => {
   const selectedStep =
     activeScript.steps.find((s) => s.id === selectedStepId) ??
@@ -482,7 +491,7 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
                     Package Android cible
                   </label>
                   <select
-                    aria-label="Choisir une application simulée"
+                    aria-label="Choisir une application"
                     value={selectedStep.packageName ?? ''}
                     onChange={(e) =>
                       updateStep(selectedStep.id, {
@@ -491,11 +500,22 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
                     }
                     className="min-h-[44px] sm:min-h-0 px-3 py-2 sm:py-1.5 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg"
                   >
-                    {availablePackages.map((app) => (
-                      <option key={app.packageName} value={app.packageName}>
-                        {app.appName} ({app.packageName})
-                      </option>
-                    ))}
+                    {installedApps.length > 0 && (
+                      <optgroup label="Applications installées sur le téléphone">
+                        {installedApps.map((app) => (
+                          <option key={app.packageName} value={app.packageName}>
+                            {app.appName} ({app.packageName})
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    <optgroup label="Applications simulées (atelier)">
+                      {availablePackages.map((app) => (
+                        <option key={app.packageName} value={app.packageName}>
+                          {app.appName} ({app.packageName})
+                        </option>
+                      ))}
+                    </optgroup>
                   </select>
                   <input
                     id="step-package-input"
@@ -517,6 +537,43 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
                 selectedStep.type === 'COPY_NODE_TEXT' ||
                 selectedStep.type === 'PASTE_TEXT') && (
                 <>
+                  {capturedNodes.length > 0 && (
+                    <div className="flex flex-col gap-1">
+                      <label
+                        htmlFor="step-captured-node-select"
+                        className="text-xs font-medium text-blue-700"
+                      >
+                        Remplir depuis un élément capturé du téléphone
+                      </label>
+                      <select
+                        id="step-captured-node-select"
+                        value=""
+                        onChange={(e) => {
+                          const idx = Number(e.target.value);
+                          const picked = capturedNodes[idx];
+                          if (!picked) return;
+                          updateStep(selectedStep.id, {
+                            selector: inferSelectorFromCapturedNode(picked),
+                          });
+                        }}
+                        className="min-h-[44px] sm:min-h-0 px-3 py-2 sm:py-1.5 text-sm bg-blue-50 border border-blue-200 rounded-xl sm:rounded-lg text-slate-900"
+                      >
+                        <option value="">
+                          -- Choisir parmi {capturedNodes.length} éléments capturés --
+                        </option>
+                        {capturedNodes.map((n, i) => (
+                          <option
+                            key={`${n.packageName}-${n.viewId}-${n.text}-${i}`}
+                            value={i}
+                          >
+                            {n.text || n.contentDesc || n.viewId} (
+                            {n.viewId || n.packageName})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
                   <div className="flex flex-col gap-1">
                     <label
                       htmlFor="step-selector-by"

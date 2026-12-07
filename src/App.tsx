@@ -1,21 +1,46 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BatteryCharging,
   Code2,
+  Eye,
   FileText,
   GitBranch,
+  Layers,
   Play,
+  Settings,
   ShieldCheck,
   Smartphone,
   Square,
   Terminal,
   Workflow,
 } from 'lucide-react';
+import droidflowAppIcon from './assets/images/droidflow_app_icon_1796653522624.jpg';
 import { AndroidSimulator } from './components/AndroidSimulator';
 import { CiCdWorkflowView } from './components/CiCdWorkflowView';
 import { KotlinExportView } from './components/KotlinExportView';
 import { ScriptEditorView } from './components/ScriptEditorView';
 import { SecurityPolicyView } from './components/SecurityPolicyView';
 import { SnippetsLibraryView } from './components/SnippetsLibraryView';
+import {
+  clearNativeCapturedNodes,
+  clearNativeExecutionLogs,
+  getInstalledAndroidApps,
+  getNativeAndroidStatus,
+  getNativeCapturedNodes,
+  getNativeExecutionLogs,
+  inferSelectorFromCapturedNode,
+  isInsideAndroidApk,
+  openNativeAccessibilitySettings,
+  openNativeBatterySettings,
+  runScriptOnDevice,
+  setNativeCaptureMode,
+  setNativeFloatingOverlay,
+  stopDeviceAutomation,
+  type CapturedAndroidNode,
+  type InstalledAndroidApp,
+  type NativeAndroidStatus,
+  type NativeExecutionLog,
+} from './engine/androidBridge';
 import {
   createInitialDeviceState,
   executeAutomationStep,
@@ -93,6 +118,21 @@ export default function App() {
   >(null);
   const [stepCursor, setStepCursor] = useState(0);
 
+  const inApk = useMemo(() => isInsideAndroidApk(), []);
+  const [nativeStatus, setNativeStatus] = useState<NativeAndroidStatus | null>(
+    () => getNativeAndroidStatus()
+  );
+  const [installedApps, setInstalledApps] = useState<InstalledAndroidApp[]>(() =>
+    getInstalledAndroidApps()
+  );
+  const [capturedNodes, setCapturedNodes] = useState<CapturedAndroidNode[]>(() =>
+    getNativeCapturedNodes()
+  );
+  const [nativeLogs, setNativeLogs] = useState<NativeExecutionLog[]>(() =>
+    getNativeExecutionLogs()
+  );
+  const [showCapturedPanel, setShowCapturedPanel] = useState(false);
+
   const runAbortRef = useRef(false);
   const timerRef = useRef<number | null>(null);
 
@@ -109,6 +149,25 @@ export default function App() {
       // Ignore storage quota errors
     }
   }, [scripts, snippets, securityPolicy, activeScriptId]);
+
+  useEffect(() => {
+    if (!inApk) return;
+    const syncNative = () => {
+      setNativeStatus(getNativeAndroidStatus());
+      setCapturedNodes(getNativeCapturedNodes());
+      setNativeLogs(getNativeExecutionLogs());
+    };
+    window.__onAndroidBridgeUpdate = syncNative;
+    setInstalledApps(getInstalledAndroidApps());
+    syncNative();
+    const id = window.setInterval(syncNative, 1200);
+    return () => {
+      window.clearInterval(id);
+      if (window.__onAndroidBridgeUpdate === syncNative) {
+        delete window.__onAndroidBridgeUpdate;
+      }
+    };
+  }, [inApk]);
 
   useEffect(() => {
     return () => {
@@ -457,6 +516,73 @@ export default function App() {
     setSelectedStepId(id);
   };
 
+  const handleAddCapturedAndroidNode = (
+    node: CapturedAndroidNode,
+    type: 'CLICK_NODE' | 'COPY_NODE_TEXT' | 'PASTE_TEXT'
+  ) => {
+    const selector = inferSelectorFromCapturedNode(node);
+    const id = `cap_${Date.now()}`;
+    const displayTarget = node.text || node.contentDesc || node.viewId || 'Élément';
+    const newStep: AutomationStep =
+      type === 'CLICK_NODE'
+        ? {
+            id,
+            type: 'CLICK_NODE',
+            label: `Cliquer sur "${displayTarget}"`,
+            enabled: true,
+            selector,
+          }
+        : type === 'COPY_NODE_TEXT'
+          ? {
+              id,
+              type: 'COPY_NODE_TEXT',
+              label: `Copier "${displayTarget}"`,
+              enabled: true,
+              selector,
+            }
+          : {
+              id,
+              type: 'PASTE_TEXT',
+              label: `Coller texte dans "${displayTarget}"`,
+              enabled: true,
+              selector,
+              snippetId: snippets[0]?.id,
+            };
+
+    if (
+      node.packageName &&
+      !securityPolicy.allowedPackages.includes(node.packageName)
+    ) {
+      setSecurityPolicy((prev) => ({
+        ...prev,
+        allowedPackages: [...prev.allowedPackages, node.packageName],
+      }));
+    }
+
+    handleUpdateScript({
+      ...activeScript,
+      steps: [...activeScript.steps, newStep],
+    });
+    setSelectedStepId(id);
+    setActiveView('editor');
+    setMobileEditorTab('script');
+  };
+
+  const handleRunOnRealPhone = () => {
+    if (nativeStatus?.isRunning) {
+      stopDeviceAutomation();
+      setNativeStatus(getNativeAndroidStatus());
+      return;
+    }
+    if (!nativeStatus?.accessibilityEnabled) {
+      openNativeAccessibilitySettings();
+      return;
+    }
+    runScriptOnDevice(activeScript, snippets, securityPolicy);
+    setNativeStatus(getNativeAndroidStatus());
+    setNativeLogs(getNativeExecutionLogs());
+  };
+
   const navItems: Array<{
     id: ActiveView;
     label: string;
@@ -499,7 +625,7 @@ export default function App() {
             className="inline-flex items-center gap-2.5 text-base sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
           >
             <img
-              src="/src/assets/images/droidflow_app_icon_1796653522624.jpg"
+              src={droidflowAppIcon}
               alt="Icône DroidFlow Studio"
               referrerPolicy="no-referrer"
               className="w-8 h-8 rounded-xl object-cover shadow-xs border border-slate-200/80 shrink-0"
@@ -582,6 +708,256 @@ export default function App() {
           </div>
         </div>
 
+        {/* Native APK Control Panel (shown ONLY when running inside the Android APK) */}
+        {inApk && nativeStatus && (
+          <section
+            aria-label="Contrôle natif du téléphone Android"
+            className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 flex flex-col gap-3 shadow-xs"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`inline-block w-2.5 h-2.5 rounded-full shrink-0 ${
+                      nativeStatus.serviceConnected
+                        ? 'bg-emerald-500'
+                        : nativeStatus.accessibilityEnabled
+                          ? 'bg-amber-500'
+                          : 'bg-red-500'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <h2 className="text-sm font-semibold text-slate-900 truncate">
+                    {nativeStatus.serviceConnected
+                      ? 'Service Android connecté (Sans root)'
+                      : nativeStatus.accessibilityEnabled
+                        ? 'Accessibilité activée — liaison ColorOS en cours…'
+                        : 'Service d’accessibilité inactif'}
+                  </h2>
+                </div>
+                <p className="text-[11px] text-slate-500 mt-0.5 font-mono">
+                  Accessibilité : {nativeStatus.accessibilityEnabled ? 'Activé' : 'Inactif'} · Service :{' '}
+                  {nativeStatus.serviceConnected ? 'Oui' : 'En attente'} · Batterie :{' '}
+                  {nativeStatus.batteryUnrestricted ? 'Libre' : 'Restreinte'}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleRunOnRealPhone}
+                className={`inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 text-xs font-semibold text-white rounded-xl transition-colors whitespace-nowrap shrink-0 ${
+                  nativeStatus.isRunning
+                    ? 'bg-red-600 hover:bg-red-700'
+                    : 'bg-blue-600 hover:bg-blue-700'
+                }`}
+              >
+                {nativeStatus.isRunning ? (
+                  <Square className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+                <span>
+                  {nativeStatus.isRunning
+                    ? 'Arrêter sur le téléphone'
+                    : 'Exécuter sur ce téléphone'}
+                </span>
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={openNativeAccessibilitySettings}
+                className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-xl hover:bg-slate-100"
+              >
+                <Settings className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Accessibilité</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={openNativeBatterySettings}
+                className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl border ${
+                  nativeStatus.batteryUnrestricted
+                    ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                    : 'text-amber-800 bg-amber-50 border-amber-200'
+                }`}
+              >
+                <BatteryCharging className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Batterie ColorOS</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !nativeStatus.captureMode;
+                  setNativeCaptureMode(next);
+                  setNativeStatus(getNativeAndroidStatus());
+                  if (next) setShowCapturedPanel(true);
+                }}
+                aria-pressed={nativeStatus.captureMode}
+                className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl border ${
+                  nativeStatus.captureMode
+                    ? 'text-white bg-slate-900 border-slate-900'
+                    : 'text-slate-700 bg-slate-50 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>
+                  {nativeStatus.captureMode ? 'Capture UI active' : 'Capturer UI réelle'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !nativeStatus.floatingOverlay;
+                  setNativeFloatingOverlay(next);
+                  setNativeStatus(getNativeAndroidStatus());
+                }}
+                aria-pressed={nativeStatus.floatingOverlay}
+                className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl border ${
+                  nativeStatus.floatingOverlay
+                    ? 'text-blue-700 bg-blue-50 border-blue-200'
+                    : 'text-slate-700 bg-slate-50 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Bouton flottant</span>
+              </button>
+
+              {capturedNodes.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowCapturedPanel((p) => !p)}
+                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-xl"
+                >
+                  <span>Nœuds capturés ({capturedNodes.length})</span>
+                </button>
+              )}
+            </div>
+
+            {showCapturedPanel && (
+              <div className="border-t border-slate-200 pt-3 flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-900">
+                    Éléments capturés sur les autres applications ({capturedNodes.length})
+                  </span>
+                  {capturedNodes.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearNativeCapturedNodes();
+                        setCapturedNodes([]);
+                      }}
+                      className="text-xs text-slate-500 hover:text-slate-900"
+                    >
+                      Vider
+                    </button>
+                  )}
+                </div>
+
+                {capturedNodes.length === 0 ? (
+                  <p className="text-xs text-slate-500">
+                    Activez « Capturer UI réelle », ouvrez une application cible sur le téléphone (ex. WhatsApp, Chrome), puis revenez ici pour importer ses boutons et champs.
+                  </p>
+                ) : (
+                  <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
+                    {capturedNodes.map((node, idx) => (
+                      <div
+                        key={`${node.packageName}-${node.viewId}-${idx}`}
+                        className="p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-medium text-slate-900 truncate">
+                            {node.text || node.contentDesc || node.viewId || 'Élément'}
+                          </div>
+                          <div className="text-[11px] font-mono text-slate-500 truncate">
+                            {node.packageName} · {node.viewId || 'sans-id'}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {node.clickable && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleAddCapturedAndroidNode(node, 'CLICK_NODE')
+                              }
+                              className="px-2.5 py-1.5 bg-blue-600 text-white rounded-lg text-[11px] font-medium"
+                            >
+                              + Clic
+                            </button>
+                          )}
+                          {(node.text || node.contentDesc) && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleAddCapturedAndroidNode(node, 'COPY_NODE_TEXT')
+                              }
+                              className="px-2.5 py-1.5 bg-slate-100 text-slate-800 rounded-lg text-[11px] font-medium"
+                            >
+                              + Copier
+                            </button>
+                          )}
+                          {node.editable && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleAddCapturedAndroidNode(node, 'PASTE_TEXT')
+                              }
+                              className="px-2.5 py-1.5 bg-slate-900 text-white rounded-lg text-[11px] font-medium"
+                            >
+                              + Coller
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {nativeLogs.length > 0 && (
+              <div className="border-t border-slate-200 pt-2.5 flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-800">
+                    Journal réel du téléphone ({nativeLogs.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearNativeExecutionLogs();
+                      setNativeLogs([]);
+                    }}
+                    className="text-xs text-slate-500 hover:text-slate-900"
+                  >
+                    Effacer
+                  </button>
+                </div>
+                <div className="max-h-32 overflow-y-auto bg-slate-950 text-slate-100 rounded-xl p-2.5 font-mono text-[11px] space-y-1">
+                  {nativeLogs.slice(-15).map((entry) => (
+                    <div key={entry.id} className="leading-snug">
+                      <span className="text-slate-400">[{entry.timestamp}]</span>{' '}
+                      <span
+                        className={
+                          entry.level === 'error' || entry.level === 'security'
+                            ? 'text-red-400'
+                            : entry.level === 'success'
+                              ? 'text-emerald-400'
+                              : 'text-slate-200'
+                        }
+                      >
+                        {entry.message}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
         {activeView === 'editor' && (
           <div className="flex flex-col gap-4 sm:gap-6">
             {/* Mobile & Tablet Workspace Switcher (hidden on xl desktop where columns are side-by-side) */}
@@ -657,6 +1033,8 @@ export default function App() {
                   logs={logs}
                   onClearLogs={() => setLogs([])}
                   mobileTab={mobileEditorTab}
+                  installedApps={installedApps}
+                  capturedNodes={capturedNodes}
                 />
               </div>
 
@@ -753,6 +1131,7 @@ export default function App() {
             policy={securityPolicy}
             onUpdatePolicy={setSecurityPolicy}
             onResetDefaults={() => setSecurityPolicy(DEFAULT_SECURITY_POLICY)}
+            installedApps={installedApps}
           />
         )}
         </div>

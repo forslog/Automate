@@ -90,12 +90,21 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.PixelFormat
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
 import android.view.KeyEvent
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -104,13 +113,14 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Service d'accessibilité Android (SANS ROOT REQUIS).
  * Exécute des tâches inter-applications uniquement sur les packages autorisés,
- * avec arrêt d'urgence matériel (Touche Volume Bas) et plafond d'actions.
+ * avec arrêt d'urgence matériel (Touche Volume Bas), capture UI et contrôle flottant.
  */
 class AutomationAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val MAX_STEPS_PER_RUN = ${policy.maxStepsPerRun}
         private const val MIN_HUMAN_DELAY_MS = ${policy.minHumanDelayMs}L
+        private const val MAX_LOOP_ITERATIONS = ${policy.maxLoopIterations}
         private const val ENFORCE_ALLOWLIST = ${policy.enforcePackageAllowlist}
 
         private val ALLOWED_PACKAGES = setOf(
@@ -118,6 +128,9 @@ class AutomationAccessibilityService : AccessibilityService() {
         )
 
         val isRunning = AtomicBoolean(false)
+        val captureMode = AtomicBoolean(false)
+        val floatingOverlayEnabled = AtomicBoolean(false)
+
         @Volatile
         var instance: AutomationAccessibilityService? = null
             private set
@@ -125,71 +138,363 @@ class AutomationAccessibilityService : AccessibilityService() {
         @Volatile
         private var connectionListener: ((Boolean) -> Unit)? = null
 
+        @Volatile
+        private var stateUpdateListener: (() -> Unit)? = null
+
+        private val capturedNodesLock = Any()
+        private val capturedNodesList = ArrayList<JSONObject>()
+
+        private val logsLock = Any()
+        private val executionLogsList = ArrayList<JSONObject>()
+
         fun setConnectionListener(listener: ((Boolean) -> Unit)?) {
             connectionListener = listener
+        }
+
+        fun setStateUpdateListener(listener: (() -> Unit)?) {
+            stateUpdateListener = listener
+        }
+
+        fun getCapturedNodesJson(): String {
+            synchronized(capturedNodesLock) {
+                val arr = JSONArray()
+                for (obj in capturedNodesList) arr.put(obj)
+                return arr.toString()
+            }
+        }
+
+        fun clearCapturedNodes() {
+            synchronized(capturedNodesLock) {
+                capturedNodesList.clear()
+            }
+            stateUpdateListener?.invoke()
+        }
+
+        fun getExecutionLogsJson(): String {
+            synchronized(logsLock) {
+                val arr = JSONArray()
+                for (obj in executionLogsList) arr.put(obj)
+                return arr.toString()
+            }
+        }
+
+        fun clearExecutionLogs() {
+            synchronized(logsLock) {
+                executionLogsList.clear()
+            }
+            stateUpdateListener?.invoke()
+        }
+
+        private fun recordLog(level: String, message: String) {
+            val timeStr = SimpleDateFormat("HH:mm:ss", Locale.FRANCE).format(Date())
+            val obj = JSONObject().apply {
+                put("id", System.currentTimeMillis().toString() + "_" + executionLogsList.size)
+                put("timestamp", timeStr)
+                put("level", level)
+                put("message", message)
+            }
+            synchronized(logsLock) {
+                executionLogsList.add(obj)
+                if (executionLogsList.size > 80) {
+                    executionLogsList.removeAt(0)
+                }
+            }
+            stateUpdateListener?.invoke()
         }
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var executedStepsCount = 0
 
+    @Volatile
+    private var runtimeMaxSteps = MAX_STEPS_PER_RUN
+    @Volatile
+    private var runtimeMinDelayMs = MIN_HUMAN_DELAY_MS
+    @Volatile
+    private var runtimeMaxLoops = MAX_LOOP_ITERATIONS
+    @Volatile
+    private var runtimeEnforceAllowlist = ENFORCE_ALLOWLIST
+    @Volatile
+    private var runtimeEmergencyStop = ${policy.enableEmergencyStopShortcut}
+    @Volatile
+    private var runtimeAllowedPackages: Set<String> = ALLOWED_PACKAGES
+
+    private var overlayView: LinearLayout? = null
+    private var lastCapturedSignature: String = ""
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
-        mainHandler.post { connectionListener?.invoke(true) }
+        recordLog("success", "Service d'accessibilité connecté sur cet appareil.")
+        mainHandler.post {
+            connectionListener?.invoke(true)
+            stateUpdateListener?.invoke()
+        }
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
         stopAutomation()
+        removeFloatingOverlay()
         instance = null
-        mainHandler.post { connectionListener?.invoke(false) }
+        mainHandler.post {
+            connectionListener?.invoke(false)
+            stateUpdateListener?.invoke()
+        }
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
         stopAutomation()
+        removeFloatingOverlay()
         instance = null
-        mainHandler.post { connectionListener?.invoke(false) }
+        mainHandler.post {
+            connectionListener?.invoke(false)
+            stateUpdateListener?.invoke()
+        }
         super.onDestroy()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Écoute passive utilisée pour vérifier la fenêtre active.
+        if (!captureMode.get()) return
+        val root = rootInActiveWindow ?: return
+        val activePkg = root.packageName?.toString() ?: return
+        if (activePkg == packageName || activePkg == "com.android.systemui") return
+
+        val collected = ArrayList<JSONObject>()
+        val seen = HashSet<String>()
+        collectInteractiveNodes(root, activePkg, collected, seen, 0)
+        if (collected.isEmpty()) return
+
+        val sig = activePkg + ":" + collected.size + ":" + collected.firstOrNull()?.optString("viewId")
+        if (sig == lastCapturedSignature) return
+        lastCapturedSignature = sig
+
+        synchronized(capturedNodesLock) {
+            capturedNodesList.clear()
+            capturedNodesList.addAll(collected)
+        }
+        mainHandler.post { stateUpdateListener?.invoke() }
+    }
+
+    private fun collectInteractiveNodes(
+        node: AccessibilityNodeInfo,
+        pkg: String,
+        out: MutableList<JSONObject>,
+        seen: MutableSet<String>,
+        depth: Int
+    ) {
+        if (out.size >= 40 || depth > 18) return
+        val viewId = node.viewIdResourceName ?: ""
+        val text = node.text?.toString()?.trim() ?: ""
+        val desc = node.contentDescription?.toString()?.trim() ?: ""
+        val isUseful = (node.isClickable || node.isEditable || text.isNotEmpty()) &&
+            (viewId.isNotEmpty() || text.isNotEmpty() || desc.isNotEmpty())
+
+        if (isUseful) {
+            val key = pkg + "|" + viewId + "|" + text + "|" + desc + "|" + node.isEditable
+            if (seen.add(key)) {
+                out.add(JSONObject().apply {
+                    put("packageName", pkg)
+                    put("viewId", viewId)
+                    put("text", text.take(80))
+                    put("contentDesc", desc.take(80))
+                    put("className", node.className?.toString() ?: "")
+                    put("clickable", node.isClickable)
+                    put("editable", node.isEditable)
+                })
+            }
+        }
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            collectInteractiveNodes(child, pkg, out, seen, depth + 1)
+        }
     }
 
     override fun onInterrupt() {
         stopAutomation()
     }
 
-    ${
-      policy.enableEmergencyStopShortcut
-        ? `override fun onKeyEvent(event: KeyEvent): Boolean {
-        // Arrêt d'urgence immédiat par pression sur Volume Bas
-        if (event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN && event.action == KeyEvent.ACTION_DOWN) {
+    override fun onKeyEvent(event: KeyEvent): Boolean {
+        if (runtimeEmergencyStop && event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN && event.action == KeyEvent.ACTION_DOWN) {
             if (isRunning.get()) {
+                recordLog("warning", "Arrêt d'urgence déclenché par Volume Bas.")
                 stopAutomation()
                 return true
             }
         }
         return super.onKeyEvent(event)
-    }`
-        : '// Raccourci matériel Volume Bas désactivé dans la configuration.'
+    }
+
+    fun setCaptureModeEnabled(enabled: Boolean) {
+        captureMode.set(enabled)
+        lastCapturedSignature = ""
+        recordLog("info", if (enabled) "Capture UI réelle activée : ouvrez une application cible." else "Capture UI réelle désactivée.")
+        mainHandler.post { stateUpdateListener?.invoke() }
+    }
+
+    fun setFloatingOverlayVisible(enabled: Boolean) {
+        floatingOverlayEnabled.set(enabled)
+        mainHandler.post {
+            if (enabled) showFloatingOverlay() else removeFloatingOverlay()
+            stateUpdateListener?.invoke()
+        }
+    }
+
+    private fun showFloatingOverlay() {
+        if (overlayView != null) return
+        try {
+            val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+            val container = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(16, 10, 16, 10)
+                setBackgroundColor(Color.parseColor("#E60F172A"))
+            }
+            val titleTv = TextView(this).apply {
+                text = "DroidFlow"
+                setTextColor(Color.WHITE)
+                textSize = 12f
+                setPadding(0, 0, 16, 0)
+            }
+            val stopBtn = Button(this).apply {
+                text = "Stop"
+                textSize = 11f
+                setOnClickListener {
+                    recordLog("warning", "Arrêt depuis le contrôle flottant.")
+                    stopAutomation()
+                }
+            }
+            val closeBtn = Button(this).apply {
+                text = "×"
+                textSize = 12f
+                setOnClickListener {
+                    setFloatingOverlayVisible(false)
+                }
+            }
+            container.addView(titleTv)
+            container.addView(stopBtn)
+            container.addView(closeBtn)
+
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.END
+                x = 24
+                y = 140
+            }
+            wm.addView(container, params)
+            overlayView = container
+        } catch (_: Exception) {
+            floatingOverlayEnabled.set(false)
+        }
+    }
+
+    private fun removeFloatingOverlay() {
+        val view = overlayView ?: return
+        overlayView = null
+        try {
+            val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+            wm.removeView(view)
+        } catch (_: Exception) {
+        }
+    }
+
+    fun startScriptFromJson(scriptJson: String, snippetsJson: String, policyJson: String): Boolean {
+        return try {
+            val scriptObj = JSONObject(scriptJson)
+            val policyObj = JSONObject(policyJson)
+            val snippetsArr = JSONArray(snippetsJson)
+
+            val snippetMap = HashMap<String, String>()
+            for (i in 0 until snippetsArr.length()) {
+                val sn = snippetsArr.getJSONObject(i)
+                snippetMap[sn.optString("id")] = sn.optString("content")
+            }
+
+            val allowedSet = HashSet<String>()
+            val allowedArr = policyObj.optJSONArray("allowedPackages")
+            if (allowedArr != null) {
+                for (i in 0 until allowedArr.length()) {
+                    val pkg = allowedArr.optString(i).trim()
+                    if (pkg.isNotEmpty()) allowedSet.add(pkg)
+                }
+            }
+
+            runtimeEnforceAllowlist = policyObj.optBoolean("enforcePackageAllowlist", true)
+            runtimeAllowedPackages = allowedSet
+            runtimeMaxSteps = policyObj.optInt("maxStepsPerRun", MAX_STEPS_PER_RUN).coerceAtLeast(5)
+            runtimeMaxLoops = policyObj.optInt("maxLoopIterations", MAX_LOOP_ITERATIONS).coerceAtLeast(1)
+            runtimeMinDelayMs = policyObj.optLong("minHumanDelayMs", MIN_HUMAN_DELAY_MS).coerceAtLeast(150L)
+            runtimeEmergencyStop = policyObj.optBoolean("enableEmergencyStopShortcut", true)
+
+            val stepsArr = scriptObj.optJSONArray("steps") ?: JSONArray()
+            val parsedSteps = ArrayList<Step>()
+            for (i in 0 until stepsArr.length()) {
+                val st = stepsArr.getJSONObject(i)
+                if (!st.optBoolean("enabled", true)) continue
+                val selObj = st.optJSONObject("selector")
+                val selType = when (selObj?.optString("by")) {
+                    "text" -> SelectorType.TEXT
+                    "contentDescription" -> SelectorType.CONTENT_DESC
+                    else -> SelectorType.VIEW_ID
+                }
+                val selValue = selObj?.optString("value", "") ?: ""
+                when (st.optString("type")) {
+                    "LAUNCH_APP" -> parsedSteps.add(Step.LaunchApp(st.optString("packageName", "")))
+                    "WAIT_NODE" -> parsedSteps.add(Step.WaitForNode(selType, selValue, st.optLong("timeoutMs", 2500L)))
+                    "CLICK_NODE" -> parsedSteps.add(Step.ClickNode(selType, selValue))
+                    "COPY_NODE_TEXT" -> parsedSteps.add(Step.CopyNodeText(selType, selValue))
+                    "PASTE_TEXT" -> {
+                        val snipId = st.optString("snippetId", "")
+                        val template = snippetMap[snipId] ?: st.optString("customText", "")
+                        parsedSteps.add(Step.PasteText(selType, selValue, template))
+                    }
+                    "SCROLL_FORWARD" -> parsedSteps.add(Step.ScrollForward)
+                    "DELAY" -> parsedSteps.add(Step.Delay(st.optLong("delayMs", runtimeMinDelayMs).coerceAtLeast(runtimeMinDelayMs)))
+                    "GLOBAL_BACK" -> parsedSteps.add(Step.GlobalBack)
+                    "GLOBAL_HOME" -> parsedSteps.add(Step.GlobalHome)
+                }
+            }
+
+            if (parsedSteps.isEmpty()) {
+                recordLog("warning", "Aucune étape active dans ce scénario.")
+                return false
+            }
+
+            val repeatCount = scriptObj.optInt("repeatCount", 1).coerceAtLeast(1)
+            recordLog("info", "Démarrage : " + scriptObj.optString("name", "Scénario") + " (" + parsedSteps.size + " étapes)")
+            startScript(parsedSteps, repeatCount)
+            true
+        } catch (e: Exception) {
+            recordLog("error", "Erreur de parsing scénario : " + (e.message ?: "inconnue"))
+            false
+        }
     }
 
     fun startScript(steps: List<Step>, repeatCount: Int = 1) {
         if (isRunning.getAndSet(true)) return
         executedStepsCount = 0
-        runNextStep(steps, stepIdx = 0, iteration = 1, maxIterations = repeatCount.coerceAtMost(${policy.maxLoopIterations}))
+        mainHandler.post { stateUpdateListener?.invoke() }
+        runNextStep(steps, stepIdx = 0, iteration = 1, maxIterations = repeatCount.coerceAtMost(runtimeMaxLoops))
     }
 
     fun stopAutomation() {
-        isRunning.set(false)
+        val wasRunning = isRunning.getAndSet(false)
         mainHandler.removeCallbacksAndMessages(null)
+        if (wasRunning) {
+            recordLog("info", "Exécution arrêtée.")
+        } else {
+            mainHandler.post { stateUpdateListener?.invoke() }
+        }
     }
 
     private fun runNextStep(steps: List<Step>, stepIdx: Int, iteration: Int, maxIterations: Int) {
         if (!isRunning.get()) return
-        if (executedStepsCount >= MAX_STEPS_PER_RUN) {
+        if (executedStepsCount >= runtimeMaxSteps) {
+            recordLog("security", "Plafond de " + runtimeMaxSteps + " actions atteint.")
             stopAutomation()
             return
         }
@@ -197,6 +502,7 @@ class AutomationAccessibilityService : AccessibilityService() {
             if (iteration < maxIterations) {
                 runNextStep(steps, 0, iteration + 1, maxIterations)
             } else {
+                recordLog("success", "Scénario terminé avec succès.")
                 stopAutomation()
             }
             return
@@ -213,7 +519,8 @@ class AutomationAccessibilityService : AccessibilityService() {
 
         val delayAfterMs = when (step) {
             is Step.LaunchApp -> {
-                if (ENFORCE_ALLOWLIST && !ALLOWED_PACKAGES.contains(step.packageName)) {
+                if (runtimeEnforceAllowlist && !runtimeAllowedPackages.contains(step.packageName)) {
+                    recordLog("security", "Package non autorisé bloqué : " + step.packageName)
                     stopAutomation()
                     return
                 }
@@ -227,44 +534,63 @@ class AutomationAccessibilityService : AccessibilityService() {
                 if (launchIntent != null) {
                     try {
                         startActivity(launchIntent)
-                    } catch (_: Exception) {
+                        recordLog("info", "Ouverture app : " + step.packageName)
+                    } catch (e: Exception) {
+                        recordLog("error", "Échec ouverture " + step.packageName)
                     }
+                } else {
+                    recordLog("error", "App introuvable : " + step.packageName)
                 }
                 950L
             }
-            is Step.WaitForNode -> MIN_HUMAN_DELAY_MS
+            is Step.WaitForNode -> runtimeMinDelayMs
             is Step.ClickNode -> {
-                findNode(step.by, step.query)?.let { target ->
-                    performSafeClick(target)
-                }
-                MIN_HUMAN_DELAY_MS
+                val target = findNode(step.by, step.query)
+                val clicked = target != null && performSafeClick(target)
+                recordLog(if (clicked) "info" else "warning", (if (clicked) "Clic OK : " else "Élément introuvable : ") + step.query)
+                runtimeMinDelayMs
             }
             is Step.CopyNodeText -> {
-                findNode(step.by, step.query)?.text?.toString()?.let { captured ->
-                    if (captured.isNotBlank()) copyToClipboard(captured)
+                val captured = findNode(step.by, step.query)?.text?.toString()
+                if (!captured.isNullOrBlank()) {
+                    copyToClipboard(captured)
+                    recordLog("info", "Texte copié depuis " + step.query)
+                } else {
+                    recordLog("warning", "Aucun texte copié sur " + step.query)
                 }
-                MIN_HUMAN_DELAY_MS
+                runtimeMinDelayMs
             }
             is Step.PasteText -> {
-                findNode(step.by, step.query)?.let { inputNode ->
+                val inputNode = findNode(step.by, step.query)
+                if (inputNode != null) {
                     val resolved = resolveVariables(step.template, iteration)
                     copyToClipboard(resolved)
-                    pasteTextSafely(inputNode, resolved)
+                    val pasted = pasteTextSafely(inputNode, resolved)
+                    recordLog(if (pasted) "info" else "warning", (if (pasted) "Texte collé dans " else "Échec collage dans ") + step.query)
+                } else {
+                    recordLog("warning", "Champ introuvable : " + step.query)
                 }
-                MIN_HUMAN_DELAY_MS
+                runtimeMinDelayMs
             }
             is Step.ScrollForward -> {
                 rootInActiveWindow?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-                MIN_HUMAN_DELAY_MS
+                recordLog("info", "Défilement avant")
+                runtimeMinDelayMs
             }
-            is Step.Delay -> step.durationMs.coerceAtLeast(MIN_HUMAN_DELAY_MS)
+            is Step.Delay -> {
+                val ms = step.durationMs.coerceAtLeast(runtimeMinDelayMs)
+                recordLog("info", "Pause " + ms + " ms")
+                ms
+            }
             is Step.GlobalBack -> {
                 performGlobalAction(GLOBAL_ACTION_BACK)
-                MIN_HUMAN_DELAY_MS
+                recordLog("info", "Retour global Android")
+                runtimeMinDelayMs
             }
             is Step.GlobalHome -> {
                 performGlobalAction(GLOBAL_ACTION_HOME)
-                MIN_HUMAN_DELAY_MS
+                recordLog("info", "Accueil global Android")
+                runtimeMinDelayMs
             }
         }
 
@@ -286,7 +612,7 @@ class AutomationAccessibilityService : AccessibilityService() {
         if (findNode(step.by, step.query) != null || System.currentTimeMillis() >= deadlineMs) {
             mainHandler.postDelayed(
                 { runNextStep(steps, stepIdx + 1, iteration, maxIterations) },
-                MIN_HUMAN_DELAY_MS
+                runtimeMinDelayMs
             )
             return
         }
@@ -299,7 +625,7 @@ class AutomationAccessibilityService : AccessibilityService() {
     private fun findNode(by: SelectorType, query: String): AccessibilityNodeInfo? {
         val root = rootInActiveWindow ?: return null
         val activePkg = root.packageName?.toString()
-        if (ENFORCE_ALLOWLIST && activePkg != null && !ALLOWED_PACKAGES.contains(activePkg)) {
+        if (runtimeEnforceAllowlist && activePkg != null && !runtimeAllowedPackages.contains(activePkg)) {
             return null
         }
         return when (by) {
@@ -407,9 +733,11 @@ import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -417,19 +745,32 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.text.TextUtils
 import android.view.View
+import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.webkit.WebViewAssetLoader
 import com.droidflow.automation.service.ActiveAutomationPreset
 import com.droidflow.automation.service.AutomationAccessibilityService
+import org.json.JSONArray
+import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
 
+    private var webView: WebView? = null
     private lateinit var statusText: TextView
     private lateinit var diagnosticText: TextView
     private lateinit var scriptTitleText: TextView
@@ -453,10 +794,85 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    @SuppressLint("BatteryLife")
+    private fun hasEmbeddedWebStudio(): Boolean {
+        return try {
+            assets.open("web/index.html").use { true }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    @SuppressLint("BatteryLife", "SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        accessibilityManager = getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
+
+        if (hasEmbeddedWebStudio()) {
+            setupEmbeddedWebStudio()
+        } else {
+            setupNativeFallbackUi()
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun setupEmbeddedWebStudio() {
+        val rootFrame = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#F8FAFC"))
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(rootFrame) { view, windowInsets ->
+            val insets = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            view.setPadding(insets.left, insets.top, insets.right, insets.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+
+        val assetLoader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
+
+        val wv = WebView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.databaseEnabled = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            addJavascriptInterface(AndroidBridge(), "AndroidBridge")
+            webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(
+                    view: WebView,
+                    request: WebResourceRequest
+                ): WebResourceResponse? {
+                    return assetLoader.shouldInterceptRequest(request.url)
+                }
+            }
+            loadUrl("https://appassets.androidplatform.net/assets/web/index.html")
+        }
+
+        rootFrame.addView(wv)
+        setContentView(rootFrame)
+        webView = wv
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (wv.canGoBack()) {
+                    wv.goBack()
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
+    }
+
+    @SuppressLint("BatteryLife")
+    private fun setupNativeFallbackUi() {
         setContentView(R.layout.activity_main)
 
         val safeContainer = findViewById<View>(R.id.main_safe_container)
@@ -485,30 +901,14 @@ class MainActivity : AppCompatActivity() {
         runBtn = findViewById(R.id.btn_start_script)
         stopBtn = findViewById(R.id.btn_stop_script)
 
-        accessibilityManager = getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
         scriptTitleText.text = getString(R.string.active_script_label, ActiveAutomationPreset.scriptTitle)
 
         openSettingsBtn.setOnClickListener {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            openAccessibilitySettingsScreen()
         }
 
         batterySettingsBtn.setOnClickListener {
-            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
-            val ignoring = pm?.isIgnoringBatteryOptimizations(packageName) == true
-            if (!ignoring) {
-                try {
-                    val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                        data = Uri.parse("package:" + packageName)
-                    }
-                    startActivity(intent)
-                    return@setOnClickListener
-                } catch (_: Exception) {
-                }
-            }
-            val detailsIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = Uri.parse("package:" + packageName)
-            }
-            startActivity(detailsIntent)
+            openBatterySettingsScreen()
         }
 
         runBtn.setOnClickListener {
@@ -527,7 +927,7 @@ class MainActivity : AppCompatActivity() {
                         Toast.LENGTH_LONG
                     ).show()
                 }
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                openAccessibilitySettingsScreen()
                 return@setOnClickListener
             }
             service.startScript(ActiveAutomationPreset.steps, ActiveAutomationPreset.repeatCount)
@@ -540,15 +940,43 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun openAccessibilitySettingsScreen() {
+        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    }
+
+    @SuppressLint("BatteryLife")
+    private fun openBatterySettingsScreen() {
+        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val ignoring = pm?.isIgnoringBatteryOptimizations(packageName) == true
+        if (!ignoring) {
+            try {
+                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                    data = Uri.parse("package:" + packageName)
+                }
+                startActivity(intent)
+                return
+            } catch (_: Exception) {
+            }
+        }
+        val detailsIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.parse("package:" + packageName)
+        }
+        startActivity(detailsIntent)
+    }
+
     override fun onStart() {
         super.onStart()
         AutomationAccessibilityService.setConnectionListener {
             refreshServiceStatus()
         }
+        AutomationAccessibilityService.setStateUpdateListener {
+            uiHandler.post { notifyWebBridgeUpdate() }
+        }
     }
 
     override fun onStop() {
         AutomationAccessibilityService.setConnectionListener(null)
+        AutomationAccessibilityService.setStateUpdateListener(null)
         super.onStop()
     }
 
@@ -564,7 +992,6 @@ class MainActivity : AppCompatActivity() {
         } catch (_: SecurityException) {
         }
         refreshServiceStatus()
-        // ColorOS 16 / Android 16 peut lier le service quelques instants après onResume
         uiHandler.postDelayed({ refreshServiceStatus() }, 350L)
         uiHandler.postDelayed({ refreshServiceStatus() }, 1000L)
     }
@@ -579,7 +1006,20 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
     }
 
+    private fun notifyWebBridgeUpdate() {
+        webView?.evaluateJavascript(
+            "window.__onAndroidBridgeUpdate && window.__onAndroidBridgeUpdate();",
+            null
+        )
+    }
+
     private fun refreshServiceStatus() {
+        if (webView != null) {
+            notifyWebBridgeUpdate()
+            return
+        }
+        if (!::statusText.isInitialized) return
+
         val connected = AutomationAccessibilityService.instance != null
         val enabledInSettings = connected || isEnabledInSystemSettings()
         val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
@@ -651,6 +1091,127 @@ class MainActivity : AppCompatActivity() {
             false
         } catch (_: Exception) {
             false
+        }
+    }
+
+    inner class AndroidBridge {
+        @JavascriptInterface
+        fun getStatusJson(): String {
+            val connected = AutomationAccessibilityService.instance != null
+            val enabled = connected || isEnabledInSystemSettings()
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            val batteryUnrestricted = pm?.isIgnoringBatteryOptimizations(packageName) == true
+            return JSONObject().apply {
+                put("inApk", true)
+                put("accessibilityEnabled", enabled)
+                put("serviceConnected", connected)
+                put("batteryUnrestricted", batteryUnrestricted)
+                put("isRunning", AutomationAccessibilityService.isRunning.get())
+                put("captureMode", AutomationAccessibilityService.captureMode.get())
+                put("floatingOverlay", AutomationAccessibilityService.floatingOverlayEnabled.get())
+                put("deviceModel", Build.MODEL ?: "")
+                put("androidRelease", Build.VERSION.RELEASE ?: "")
+            }.toString()
+        }
+
+        @JavascriptInterface
+        fun openAccessibilitySettings() {
+            uiHandler.post { openAccessibilitySettingsScreen() }
+        }
+
+        @JavascriptInterface
+        fun openBatterySettings() {
+            uiHandler.post { openBatterySettingsScreen() }
+        }
+
+        @JavascriptInterface
+        fun runScriptJson(scriptJson: String, snippetsJson: String, policyJson: String): Boolean {
+            val service = AutomationAccessibilityService.instance
+            if (service == null) {
+                uiHandler.post {
+                    Toast.makeText(
+                        this@MainActivity,
+                        if (isEnabledInSystemSettings()) {
+                            "Service activé dans Applications téléchargées, en attente de liaison ColorOS."
+                        } else {
+                            "Activez d'abord DroidFlow Automation dans Accessibilité."
+                        },
+                        Toast.LENGTH_LONG
+                    ).show()
+                    openAccessibilitySettingsScreen()
+                }
+                return false
+            }
+            return service.startScriptFromJson(scriptJson, snippetsJson, policyJson)
+        }
+
+        @JavascriptInterface
+        fun stopAutomation() {
+            AutomationAccessibilityService.instance?.stopAutomation()
+        }
+
+        @JavascriptInterface
+        fun getInstalledAppsJson(): String {
+            val pm = packageManager
+            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val resolves = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.queryIntentActivities(intent, 0)
+            }
+            val seen = HashSet<String>()
+            val list = ArrayList<Pair<String, String>>()
+            for (ri in resolves) {
+                val pkg = ri.activityInfo?.packageName ?: continue
+                if (pkg == packageName || !seen.add(pkg)) continue
+                val label = ri.loadLabel(pm)?.toString()?.trim().takeUnless { it.isNullOrEmpty() } ?: pkg
+                list.add(label to pkg)
+            }
+            list.sortBy { it.first.lowercase() }
+            val arr = JSONArray()
+            for ((label, pkg) in list) {
+                arr.put(JSONObject().apply {
+                    put("appName", label)
+                    put("packageName", pkg)
+                })
+            }
+            return arr.toString()
+        }
+
+        @JavascriptInterface
+        fun setCaptureMode(enabled: Boolean) {
+            val service = AutomationAccessibilityService.instance
+            if (service == null) {
+                uiHandler.post { openAccessibilitySettingsScreen() }
+                return
+            }
+            service.setCaptureModeEnabled(enabled)
+        }
+
+        @JavascriptInterface
+        fun getCapturedNodesJson(): String {
+            return AutomationAccessibilityService.getCapturedNodesJson()
+        }
+
+        @JavascriptInterface
+        fun clearCapturedNodes() {
+            AutomationAccessibilityService.clearCapturedNodes()
+        }
+
+        @JavascriptInterface
+        fun setFloatingOverlay(enabled: Boolean) {
+            AutomationAccessibilityService.instance?.setFloatingOverlayVisible(enabled)
+        }
+
+        @JavascriptInterface
+        fun getExecutionLogsJson(): String {
+            return AutomationAccessibilityService.getExecutionLogsJson()
+        }
+
+        @JavascriptInterface
+        fun clearExecutionLogs() {
+            AutomationAccessibilityService.clearExecutionLogs()
         }
     }
 }
@@ -760,7 +1321,7 @@ class MainActivity : AppCompatActivity() {
     android:description="@string/accessibility_service_description"
     android:notificationTimeout="120"
     android:settingsActivity="com.droidflow.automation.MainActivity"
-    android:summary="@string/accessibility_service_summary"${policy.enforcePackageAllowlist && policy.allowedPackages.length > 0 ? `\n    android:packageNames="${policy.allowedPackages.join(',')}"` : ''} />
+    android:summary="@string/accessibility_service_summary" />
 `;
 
   const manifestXml = `<?xml version="1.0" encoding="utf-8"?>
@@ -770,6 +1331,10 @@ class MainActivity : AppCompatActivity() {
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
 ${policy.allowedPackages.map((pkg) => `        <package android:name="${pkg}" />`).join('\n')}
     </queries>
 
@@ -974,6 +1539,7 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.webkit:webkit:1.12.1")
     implementation("com.google.android.material:material:1.12.0")
 }
 `;

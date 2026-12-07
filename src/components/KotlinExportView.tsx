@@ -4,6 +4,7 @@ import {
   buildAndroidProjectZip,
   generateAndroidProjectFiles,
 } from '../engine/kotlinGenerator';
+import droidflowAppIcon from '../assets/images/droidflow_app_icon_1796653522624.jpg';
 import type {
   AutomationScript,
   SecurityPolicy,
@@ -130,7 +131,7 @@ export const KotlinExportView: React.FC<KotlinExportViewProps> = ({
       <div className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-start sm:items-center gap-3.5 min-w-0">
           <img
-            src="/src/assets/images/droidflow_app_icon_1796653522624.jpg"
+            src={droidflowAppIcon}
             alt="Icône DroidFlow Automation"
             referrerPolicy="no-referrer"
             className="w-12 h-12 rounded-2xl object-cover border border-slate-200 shadow-xs shrink-0"

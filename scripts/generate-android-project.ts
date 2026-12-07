@@ -47,4 +47,14 @@ for (const [relPath, content] of Object.entries(fileMap)) {
   fs.writeFileSync(fullPath, content, 'utf8');
 }
 
+const distDir = path.resolve(process.cwd(), 'dist');
+const assetsWebDir = path.join(outDir, 'app/src/main/assets/web');
+if (fs.existsSync(path.join(distDir, 'index.html'))) {
+  fs.rmSync(assetsWebDir, { recursive: true, force: true });
+  fs.mkdirSync(path.dirname(assetsWebDir), { recursive: true });
+  fs.cpSync(distDir, assetsWebDir, { recursive: true, force: true });
+  console.log(`Embedded Web Studio assets in ${assetsWebDir}`);
+}
+
 console.log(`Generated Android Gradle project in ${outDir}`);
+

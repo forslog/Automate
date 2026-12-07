@@ -1,17 +1,20 @@
 import React, { useState } from 'react';
 import { Lock, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import type { InstalledAndroidApp } from '../engine/androidBridge';
 import type { SecurityPolicy } from '../engine/types';
 
 interface SecurityPolicyViewProps {
   policy: SecurityPolicy;
   onUpdatePolicy: (updated: SecurityPolicy) => void;
   onResetDefaults: () => void;
+  installedApps?: InstalledAndroidApp[];
 }
 
 export const SecurityPolicyView: React.FC<SecurityPolicyViewProps> = ({
   policy,
   onUpdatePolicy,
   onResetDefaults,
+  installedApps = [],
 }) => {
   const [newPackage, setNewPackage] = useState('');
   const [pkgError, setPkgError] = useState('');
@@ -238,6 +241,42 @@ export const SecurityPolicyView: React.FC<SecurityPolicyViewProps> = ({
           <h3 className="text-sm font-semibold text-slate-900">
             Liste blanche des applications autorisées ({policy.allowedPackages.length})
           </h3>
+
+          {installedApps.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="allowlist-installed-app-select"
+                className="text-xs font-medium text-blue-700"
+              >
+                Ajouter rapidement une application installée sur ce téléphone
+              </label>
+              <select
+                id="allowlist-installed-app-select"
+                value=""
+                onChange={(e) => {
+                  const pkg = e.target.value;
+                  if (!pkg || policy.allowedPackages.includes(pkg)) return;
+                  setPkgError('');
+                  onUpdatePolicy({
+                    ...policy,
+                    allowedPackages: [...policy.allowedPackages, pkg],
+                  });
+                }}
+                className="min-h-[44px] sm:min-h-0 px-3 py-2 text-sm bg-blue-50 border border-blue-200 rounded-xl sm:rounded-lg text-slate-900"
+              >
+                <option value="">
+                  -- Choisir une app du téléphone ({installedApps.length}) --
+                </option>
+                {installedApps
+                  .filter((a) => !policy.allowedPackages.includes(a.packageName))
+                  .map((app) => (
+                    <option key={app.packageName} value={app.packageName}>
+                      {app.appName} ({app.packageName})
+                    </option>
+                  ))}
+              </select>
+            </div>
+          )}
 
           <form onSubmit={handleAddPackage} className="flex flex-col sm:flex-row gap-2">
             <input

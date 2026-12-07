@@ -66,18 +66,24 @@ Sur ColorOS 16, même lorsque **DroidFlow Automation** apparaissait **Activé** 
    - `AndroidManifest.xml` : passage du service à `android:exported="true"` (protégé par `BIND_ACCESSIBILITY_SERVICE`) et ajout de `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`.
    - `AutomationAccessibilityService.kt` : remplacement de `Thread.sleep` bloquant dans `WaitForNode` par un polling asynchrone via `Handler.postDelayed` (évite les ANR/kill système) et sécurisation de `startActivity` dans `Step.LaunchApp`.
    - **Alignement ColorOS 16** : ajout d'une ligne de diagnostic en direct (`tv_diagnostic_status`), d'un bouton **« Batterie & Arrière-plan (ColorOS) »** (`btn_battery_settings`), et mise à jour des textes d'aide dans `strings.xml`, `KotlinExportView.tsx` et `SecurityPolicyView.tsx`.
-3. **Tests** (`src/engine/executor.test.ts`) :
-   - 8/8 tests unitaires passent, incluant la validation des nouveaux éléments Kotlin/XML générés.
+3. **Studio Web embarqué 100 % autonome dans l'APK (`src/engine/androidBridge.ts`, `kotlinGenerator.ts`, `scripts/generate-android-project.ts`)** :
+   - Le build Vite (`VITE_BASE_PATH=/assets/web/ npm run build`) est embarqué dans `android/app/src/main/assets/web/` et chargé hors-ligne par `MainActivity` via `WebViewAssetLoader` (`https://appassets.androidplatform.net/assets/web/index.html`) — sans permission `INTERNET`.
+   - Pont natif `window.AndroidBridge` (`@JavascriptInterface`) permettant de tout faire directement depuis l'APK :
+     - **Exécuter / Arrêter sur le téléphone réel** le scénario actif, les snippets et la politique de sécurité édités dans le studio.
+     - **Lister les applications installées** sur le téléphone (`PackageManager`) pour `LAUNCH_APP` et la liste blanche.
+     - **Capture UI réelle** : inspecter les boutons/champs de n'importe quelle application ouverte et les importer en 1 tap dans le script.
+     - **Contrôle flottant** (`TYPE_ACCESSIBILITY_OVERLAY`) + **Journal d'exécution réel** en direct.
+4. **Tests** (`src/engine/executor.test.ts`) :
+   - 8/8 tests unitaires passent, incluant la validation des nouveaux éléments Kotlin/XML générés et du pont `WebViewAssetLoader` / `AndroidBridge`.
 
 ---
 
 ## 4. Points d'attention pour la suite (autre IA)
 
-- **Recompilation APK requise** : toute modification de `src/engine/kotlinGenerator.ts` nécessite de régénérer l'archive `.zip` (ou de relancer le workflow GitHub Actions `.github/workflows/ci-cd.yml`) et de réinstaller le nouvel APK sur le téléphone.
+- **Recompilation APK requise** : le workflow `.github/workflows/ci-cd.yml` compile le studio web avec `VITE_BASE_PATH=/assets/web/` puis exécute `npx tsx scripts/generate-android-project.ts` pour embarquer `dist/` dans `android/app/src/main/assets/web/` avant `gradle assembleRelease`.
 - **Particularités ColorOS 16 CN ROM (`CN01`)** :
   - Activer le service dans *Paramètres → Accessibilité → Applications téléchargées → DroidFlow Automation*.
   - Si bloqué (APK sideloadé) : *Informations sur l'appli → menu ⋮ → Autoriser les paramètres restreints*.
-  - Pour éviter la mise en veille par *Vitalisation du processus* : utiliser le bouton **Batterie & Arrière-plan (ColorOS)** dans l'app afin d'autoriser la batterie sans restriction et l'activité en arrière-plan.
+  - Pour éviter la mise en veille par *Vitalisation du processus* : utiliser le bouton **Batterie ColorOS** directement dans le studio de l'APK.
 - **Pistes d'évolution possibles** :
-  - Ajouter la synchronisation/import de scénarios JSON directement dans l'APK Android sans recompiler l'APK à chaque script.
-  - Étendre les sélecteurs réels sur applications tierces (ex. WhatsApp, navigateurs) et ajouter des gestes `dispatchGesture` dans `AutomationAccessibilityService.kt`.
+  - Ajouter des gestes `dispatchGesture` (swipe/appui long) dans `AutomationAccessibilityService.kt` et dans le studio.

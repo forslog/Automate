@@ -167,9 +167,12 @@ test('Android Studio project generator emits complete Gradle project and valid Z
   );
   assert.ok(files.serviceKotlin.includes('Step.CopyNodeText'));
   assert.ok(files.serviceKotlin.includes('setConnectionListener'));
+  assert.ok(files.serviceKotlin.includes('startScriptFromJson'));
   assert.ok(files.mainActivityKotlin.includes('ACTION_ACCESSIBILITY_SETTINGS'));
   assert.ok(files.mainActivityKotlin.includes('ENABLED_ACCESSIBILITY_SERVICES'));
   assert.ok(files.mainActivityKotlin.includes('ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS'));
+  assert.ok(files.mainActivityKotlin.includes('WebViewAssetLoader'));
+  assert.ok(files.mainActivityKotlin.includes('AndroidBridge'));
   assert.ok(files.mainActivityKotlin.includes('enableEdgeToEdge()'));
   assert.ok(files.mainActivityKotlin.includes('WindowInsetsCompat.Type.displayCutout()'));
   assert.ok(files.activityMainXml.includes('main_safe_container'));
@@ -179,6 +182,7 @@ test('Android Studio project generator emits complete Gradle project and valid Z
   assert.ok(files.stringsXml.includes('accessibility_activation_guide'));
   assert.ok(files.appBuildGradleKts.includes('minSdk = 26'));
   assert.ok(files.appBuildGradleKts.includes('androidx.activity:activity-ktx'));
+  assert.ok(files.appBuildGradleKts.includes('androidx.webkit:webkit'));
   assert.ok(files.appBuildGradleKts.includes('project.findProperty("versionName")'));
   assert.ok(files.gradleProperties.includes('android.useAndroidX=true'));
   assert.ok(files.manifestXml.includes('BIND_ACCESSIBILITY_SERVICE'));
