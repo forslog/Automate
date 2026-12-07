@@ -335,6 +335,26 @@ export const SecurityPolicyView: React.FC<SecurityPolicyViewProps> = ({
             En déclarant{' '}
             <code className="font-mono text-slate-900">android:packageNames</code> dans le XML de configuration, Android ne transmet au service que les événements des applications explicitement approuvées par l’utilisateur.
           </div>
+
+          <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-lg">
+            <div className="font-semibold text-slate-900 mb-1.5">
+              Que doit activer l’utilisateur dans Paramètres → Accessibilité ?
+            </div>
+            <ol className="list-decimal list-inside space-y-1 text-slate-700">
+              <li>
+                Ouvrir <strong className="text-slate-900">Paramètres → Accessibilité → Applications / Services installés</strong>.
+              </li>
+              <li>
+                Toucher <strong className="text-slate-900">DroidFlow Automation</strong> puis activer <strong className="text-slate-900">Utiliser DroidFlow Automation</strong> (et accepter la fenêtre système).
+              </li>
+              <li>
+                <span className="text-slate-600">
+                  Android 13+ (APK hors Play Store) : si l’interrupteur est bloqué (« Paramètre restreint »), ouvrir{' '}
+                  <strong className="text-slate-900">Paramètres → Applications → DroidFlow Automation → Menu ⋮ → Autoriser les paramètres restreints</strong>.
+                </span>
+              </li>
+            </ol>
+          </div>
         </div>
       </div>
     </div>

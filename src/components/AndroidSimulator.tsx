@@ -125,11 +125,17 @@ export const AndroidSimulator: React.FC<AndroidSimulatorProps> = ({
         className="mx-auto w-full max-w-[320px] rounded-[28px] bg-slate-900 p-2 sm:p-2.5 shadow-sm border border-slate-800"
       >
         <div className="rounded-[20px] bg-white overflow-hidden flex flex-col min-h-[430px] sm:min-h-[470px]">
-          {/* Android Status Bar */}
-          <div className="flex items-center justify-between px-4 py-2 bg-slate-950 text-white text-[11px] font-mono tabular-nums">
+          {/* Android Safe-Area Status Bar with Camera Cutout */}
+          <div className="flex items-center justify-between px-4 pt-2.5 pb-2 bg-slate-950 text-white text-[11px] font-mono tabular-nums">
             <span>12:30</span>
-            <span className="text-slate-300 truncate max-w-[160px]">
-              {currentApp.shortName}
+            <span className="flex items-center gap-1.5 min-w-0">
+              <span
+                aria-hidden="true"
+                className="w-2.5 h-2.5 rounded-full bg-slate-800 border border-slate-700 shrink-0"
+              />
+              <span className="text-slate-300 truncate max-w-[140px]">
+                {currentApp.shortName}
+              </span>
             </span>
             <span className="text-emerald-400">A11y</span>
           </div>
@@ -369,32 +375,37 @@ export const AndroidSimulator: React.FC<AndroidSimulatorProps> = ({
             </span>
           </div>
 
-          {/* Android Navigation Bar */}
-          <div className="grid grid-cols-3 bg-slate-950 text-slate-300 border-t border-slate-800">
-            <button
-              type="button"
-              onClick={onGlobalBack}
-              aria-label="Bouton Retour Android"
-              className="min-h-[44px] py-2.5 flex items-center justify-center hover:bg-slate-900 hover:text-white transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={onGlobalHome}
-              aria-label="Bouton Accueil Android"
-              className="min-h-[44px] py-2.5 flex items-center justify-center hover:bg-slate-900 hover:text-white transition-colors"
-            >
-              <Home className="w-4 h-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={onResetDevice}
-              aria-label="Réinitialiser l'état Android"
-              className="min-h-[44px] py-2.5 flex items-center justify-center hover:bg-slate-900 hover:text-white transition-colors text-[11px] font-mono"
-            >
-              RAZ
-            </button>
+          {/* Android Safe-Area Navigation & Gesture Bar */}
+          <div className="bg-slate-950 text-slate-300 border-t border-slate-800 pb-1.5">
+            <div className="grid grid-cols-3">
+              <button
+                type="button"
+                onClick={onGlobalBack}
+                aria-label="Bouton Retour Android"
+                className="min-h-[44px] py-2 flex items-center justify-center hover:bg-slate-900 hover:text-white transition-colors"
+              >
+                <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={onGlobalHome}
+                aria-label="Bouton Accueil Android"
+                className="min-h-[44px] py-2 flex items-center justify-center hover:bg-slate-900 hover:text-white transition-colors"
+              >
+                <Home className="w-4 h-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={onResetDevice}
+                aria-label="Réinitialiser l'état Android"
+                className="min-h-[44px] py-2 flex items-center justify-center hover:bg-slate-900 hover:text-white transition-colors text-[11px] font-mono"
+              >
+                RAZ
+              </button>
+            </div>
+            <div className="flex justify-center pt-0.5" aria-hidden="true">
+              <span className="w-20 h-1 rounded-full bg-slate-600/80" />
+            </div>
           </div>
         </div>
       </div>

@@ -486,10 +486,10 @@ export default function App() {
       : null;
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+    <div className="min-h-dvh flex flex-col bg-slate-50 text-slate-900">
       {/* Top Bar Contract: Brand wordmark — concise single-line nav links — 1 primary CTA */}
-      <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 sm:py-3.5">
-        <div className="max-w-[1360px] mx-auto flex items-center justify-between gap-4 md:gap-8">
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 pt-safe px-safe">
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between gap-4 md:gap-8">
           <a
             href="#top"
             onClick={(e) => {
@@ -551,8 +551,9 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Content (pb-24 clears the fixed bottom thumb bar on mobile) */}
-      <main className="flex-1 max-w-[1360px] w-full mx-auto px-4 sm:px-6 pt-4 pb-24 md:py-6 flex flex-col gap-4 sm:gap-6">
+      {/* Main Content (pb-mobile-nav clears the fixed bottom thumb bar + safe-area on mobile) */}
+      <main className="flex-1 w-full px-safe">
+        <div className="max-w-[1360px] w-full mx-auto px-4 sm:px-6 pt-4 pb-mobile-nav md:py-6 flex flex-col gap-4 sm:gap-6">
         {/* Contextual View Intro (clean typography, zero-pill metadata) */}
         <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-slate-200 pb-3 sm:pb-4">
           <div className="min-w-0">
@@ -748,12 +749,13 @@ export default function App() {
             onResetDefaults={() => setSecurityPolicy(DEFAULT_SECURITY_POLICY)}
           />
         )}
+        </div>
       </main>
 
-      {/* Fixed Thumb-Zone Bottom Tab Bar (Mobile only, 64px <= 8% of viewport) */}
+      {/* Fixed Thumb-Zone Bottom Tab Bar (Mobile only, clears home indicator via pb-safe) */}
       <nav
         aria-label="Navigation mobile"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-safe"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-safe px-safe"
       >
         <div className="grid grid-cols-5 h-16">
           {navItems.map((item) => {

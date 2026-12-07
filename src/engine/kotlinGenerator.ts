@@ -362,11 +362,15 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
+import android.view.View
 import android.view.accessibility.AccessibilityManager
 import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.droidflow.automation.service.ActiveAutomationPreset
 import com.droidflow.automation.service.AutomationAccessibilityService
 
@@ -380,7 +384,26 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setContentView(R.layout.activity_main)
+
+        val safeContainer = findViewById<View>(R.id.main_safe_container)
+        val baseLeft = safeContainer.paddingLeft
+        val baseTop = safeContainer.paddingTop
+        val baseRight = safeContainer.paddingRight
+        val baseBottom = safeContainer.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(safeContainer) { view, windowInsets ->
+            val insets = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            view.setPadding(
+                baseLeft + insets.left,
+                baseTop + insets.top,
+                baseRight + insets.right,
+                baseBottom + insets.bottom
+            )
+            WindowInsetsCompat.CONSUMED
+        }
 
         statusText = findViewById(R.id.tv_service_status)
         scriptTitleText = findViewById(R.id.tv_script_title)
@@ -438,58 +461,80 @@ class MainActivity : AppCompatActivity() {
 `;
 
   const activityMainXml = `<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/main_safe_container"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="24dp"
-    android:background="#F8FAFC">
+    android:background="#F8FAFC"
+    android:clipToPadding="false"
+    android:fillViewport="true"
+    android:padding="24dp">
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/app_name"
-        android:textSize="22sp"
-        android:textStyle="bold"
-        android:textColor="#0F172A" />
-
-    <TextView
-        android:id="@+id/tv_service_status"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:textColor="#334155"
-        android:textSize="14sp" />
+        android:orientation="vertical">
 
-    <TextView
-        android:id="@+id/tv_script_title"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:textColor="#475569"
-        android:textSize="13sp" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/app_name"
+            android:textColor="#0F172A"
+            android:textSize="22sp"
+            android:textStyle="bold" />
 
-    <Button
-        android:id="@+id/btn_open_accessibility"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
-        android:text="@string/btn_enable_accessibility" />
+        <TextView
+            android:id="@+id/tv_service_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:textColor="#334155"
+            android:textSize="14sp" />
 
-    <Button
-        android:id="@+id/btn_start_script"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:text="@string/btn_run_script" />
+        <TextView
+            android:id="@+id/tv_script_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textColor="#475569"
+            android:textSize="13sp" />
 
-    <Button
-        android:id="@+id/btn_stop_script"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:text="@string/btn_stop_script" />
-</LinearLayout>
+        <TextView
+            android:id="@+id/tv_activation_guide"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="#EEF2FF"
+            android:padding="14dp"
+            android:text="@string/accessibility_activation_guide"
+            android:textColor="#1E293B"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/btn_open_accessibility"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:minHeight="48dp"
+            android:text="@string/btn_enable_accessibility" />
+
+        <Button
+            android:id="@+id/btn_start_script"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:minHeight="48dp"
+            android:text="@string/btn_run_script" />
+
+        <Button
+            android:id="@+id/btn_stop_script"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:minHeight="48dp"
+            android:text="@string/btn_stop_script" />
+    </LinearLayout>
+</ScrollView>
 `;
 
   const accessibilityConfigXml = `<?xml version="1.0" encoding="utf-8"?>
@@ -545,6 +590,7 @@ ${policy.allowedPackages.map((pkg) => `        <package android:name="${pkg}" />
 <resources>
     <string name="app_name">DroidFlow Automation</string>
     <string name="accessibility_service_description">Automatise de manière sécurisée et sans root l’ouverture des applications autorisées, les clics sur les boutons et le collage de textes prédéfinis.</string>
+    <string name="accessibility_activation_guide">Dans Paramètres &gt; Accessibilité &gt; Services installés, sélectionnez DroidFlow Automation puis activez « Utiliser DroidFlow Automation » et confirmez l’autorisation. Sur Android 13+, si l’option est grisée après installation d’un APK, ouvrez Paramètres &gt; Applications &gt; DroidFlow Automation &gt; menu ⋮ &gt; Autoriser les paramètres restreints.</string>
     <string name="active_script_label">Scénario actif : %1$s</string>
     <string name="btn_enable_accessibility">1. Activer dans Paramètres Accessibilité</string>
     <string name="btn_run_script">2. Exécuter le scénario</string>
@@ -608,6 +654,7 @@ base {
 }
 
 dependencies {
+    implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
