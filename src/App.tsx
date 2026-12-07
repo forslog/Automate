@@ -1,5 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Play, Square } from 'lucide-react';
+import {
+  Code2,
+  FileText,
+  GitBranch,
+  Play,
+  ShieldCheck,
+  Smartphone,
+  Square,
+  Terminal,
+  Workflow,
+} from 'lucide-react';
 import { AndroidSimulator } from './components/AndroidSimulator';
 import { CiCdWorkflowView } from './components/CiCdWorkflowView';
 import { KotlinExportView } from './components/KotlinExportView';
@@ -28,6 +38,7 @@ import type {
 } from './engine/types';
 
 type ActiveView = 'editor' | 'snippets' | 'kotlin' | 'cicd' | 'security';
+type MobileEditorTab = 'script' | 'simulator' | 'logs';
 
 const STORAGE_KEYS = {
   scripts: 'droidflow_scripts_v2',
@@ -48,6 +59,8 @@ function loadFromStorage<T>(key: string, fallback: T): T {
 
 export default function App() {
   const [activeView, setActiveView] = useState<ActiveView>('editor');
+  const [mobileEditorTab, setMobileEditorTab] =
+    useState<MobileEditorTab>('script');
   const [scripts, setScripts] = useState<AutomationScript[]>(() =>
     loadFromStorage(STORAGE_KEYS.scripts, PRESET_SCRIPTS)
   );
@@ -249,6 +262,9 @@ export default function App() {
     }
 
     setActiveView('editor');
+    if (typeof window !== 'undefined' && window.innerWidth < 1280) {
+      setMobileEditorTab('simulator');
+    }
     runAbortRef.current = false;
     setIsRunning(true);
     setLogs([]);
@@ -441,26 +457,46 @@ export default function App() {
     setSelectedStepId(id);
   };
 
-  const navItems: Array<{ id: ActiveView; label: string }> = [
-    { id: 'editor', label: 'Éditeur' },
-    { id: 'snippets', label: 'Textes prédéfinis' },
-    { id: 'kotlin', label: 'Code Kotlin' },
-    { id: 'cicd', label: 'CI/CD' },
-    { id: 'security', label: 'Sécurité' },
+  const navItems: Array<{
+    id: ActiveView;
+    label: string;
+    mobileLabel: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { id: 'editor', label: 'Éditeur', mobileLabel: 'Éditeur', icon: Workflow },
+    {
+      id: 'snippets',
+      label: 'Textes prédéfinis',
+      mobileLabel: 'Textes',
+      icon: FileText,
+    },
+    { id: 'kotlin', label: 'Code Kotlin', mobileLabel: 'Kotlin', icon: Code2 },
+    { id: 'cicd', label: 'CI/CD', mobileLabel: 'CI/CD', icon: GitBranch },
+    {
+      id: 'security',
+      label: 'Sécurité',
+      mobileLabel: 'Sécurité',
+      icon: ShieldCheck,
+    },
   ];
+
+  const currentRunningStep =
+    activeRunningStepIndex !== null
+      ? activeScript.steps[activeRunningStepIndex]
+      : null;
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
-      {/* Top Bar Contract: Brand wordmark — 4 concise single-line nav links — 1 primary CTA */}
-      <header className="bg-white border-b border-slate-200 px-6 py-3.5">
-        <div className="max-w-[1360px] mx-auto flex items-center justify-between gap-8">
+      {/* Top Bar Contract: Brand wordmark — concise single-line nav links — 1 primary CTA */}
+      <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 sm:py-3.5">
+        <div className="max-w-[1360px] mx-auto flex items-center justify-between gap-4 md:gap-8">
           <a
             href="#top"
             onClick={(e) => {
               e.preventDefault();
               setActiveView('editor');
             }}
-            className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
+            className="text-base sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
           >
             DroidFlow Studio
           </a>
@@ -493,7 +529,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleRunAll}
-              className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 min-h-[40px] sm:min-h-0 py-2 text-xs font-medium text-white rounded-lg transition-colors whitespace-nowrap shrink-0 active:scale-[0.98] ${
                 isRunning
                   ? 'bg-red-600 hover:bg-red-700'
                   : 'bg-slate-900 hover:bg-slate-800'
@@ -504,7 +540,10 @@ export default function App() {
               ) : (
                 <Play className="w-3.5 h-3.5" aria-hidden="true" />
               )}
-              <span>
+              <span className="sm:hidden">
+                {isRunning ? 'Arrêter' : 'Exécuter'}
+              </span>
+              <span className="hidden sm:inline">
                 {isRunning ? 'Arrêter le script' : 'Exécuter le script'}
               </span>
             </button>
@@ -512,33 +551,12 @@ export default function App() {
         </div>
       </header>
 
-      {/* Mobile Nav Row (non-sticky) */}
-      <div className="md:hidden bg-white border-b border-slate-200 px-4 py-2 flex items-center gap-1 overflow-x-auto">
-        {navItems.map((item) => {
-          const active = activeView === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActiveView(item.id)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 ${
-                active
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Main Content */}
-      <main className="flex-1 max-w-[1360px] w-full mx-auto px-6 py-6 flex flex-col gap-6">
+      {/* Main Content (pb-24 clears the fixed bottom thumb bar on mobile) */}
+      <main className="flex-1 max-w-[1360px] w-full mx-auto px-4 sm:px-6 pt-4 pb-24 md:py-6 flex flex-col gap-4 sm:gap-6">
         {/* Contextual View Intro (clean typography, zero-pill metadata) */}
-        <div className="flex flex-wrap items-baseline justify-between gap-4 border-b border-slate-200 pb-4">
-          <div>
-            <h1 className="text-xl font-bold text-slate-900 text-balance">
+        <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-slate-200 pb-3 sm:pb-4">
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-xl font-bold text-slate-900 text-balance leading-snug">
               {activeView === 'editor' &&
                 'Éditeur de scripts & simulateur d’accessibilité Android'}
               {activeView === 'snippets' &&
@@ -550,60 +568,151 @@ export default function App() {
               {activeView === 'security' &&
                 'Politique de sécurité & exécution sans root'}
             </h1>
-            <p className="text-sm text-slate-500 mt-1">
-              Automatisation d’interface par API officielle Android · Sans root requis · {securityPolicy.allowedPackages.length} applications autorisées
+            <p className="text-xs sm:text-sm text-slate-500 mt-1">
+              API officielle Android · Sans root ·{' '}
+              {securityPolicy.allowedPackages.length} apps autorisées
             </p>
           </div>
         </div>
 
         {activeView === 'editor' && (
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-            <div className="xl:col-span-8">
-              <ScriptEditorView
-                scripts={scripts}
-                activeScript={activeScript}
-                onSelectScript={handleSelectScript}
-                onCreateScript={handleCreateScript}
-                onUpdateScript={handleUpdateScript}
-                selectedStepId={selectedStepId}
-                onSelectStep={setSelectedStepId}
-                snippets={snippets}
-                securityPolicy={securityPolicy}
-                securityCheck={securityCheck}
-                isRunning={isRunning}
-                activeRunningStepIndex={activeRunningStepIndex}
-                onStepByStep={handleStepByStep}
-                logs={logs}
-                onClearLogs={() => setLogs([])}
-              />
+          <div className="flex flex-col gap-4 sm:gap-6">
+            {/* Mobile & Tablet Workspace Switcher (hidden on xl desktop where columns are side-by-side) */}
+            <div
+              role="tablist"
+              aria-label="Vues de l'atelier mobile"
+              className="xl:hidden grid grid-cols-3 gap-1 p-1 bg-slate-200/70 rounded-xl"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobileEditorTab === 'script'}
+                onClick={() => setMobileEditorTab('script')}
+                className={`min-h-[42px] px-2.5 py-2 text-xs font-medium rounded-lg flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                  mobileEditorTab === 'script'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Workflow className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Script ({activeScript.steps.length})</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobileEditorTab === 'simulator'}
+                onClick={() => setMobileEditorTab('simulator')}
+                className={`min-h-[42px] px-2.5 py-2 text-xs font-medium rounded-lg flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                  mobileEditorTab === 'simulator'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Smartphone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Simulateur</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobileEditorTab === 'logs'}
+                onClick={() => setMobileEditorTab('logs')}
+                className={`min-h-[42px] px-2.5 py-2 text-xs font-medium rounded-lg flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                  mobileEditorTab === 'logs'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Terminal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="tabular-nums">Journal ({logs.length})</span>
+              </button>
             </div>
 
-            <aside className="xl:col-span-4 bg-white border border-slate-200 rounded-xl p-4">
-              <AndroidSimulator
-                deviceState={deviceState}
-                highlightedNodeId={highlightedNodeId}
-                inspectorMode={inspectorMode}
-                onToggleInspector={() => {
-                  setInspectorMode((prev) => !prev);
-                  setInspectedNode(null);
-                }}
-                inspectedNode={inspectedNode}
-                onInspectNode={setInspectedNode}
-                onInteractiveNodeClick={handleInteractiveNodeClick}
-                onGlobalBack={handleGlobalBack}
-                onGlobalHome={handleGlobalHome}
-                onResetDevice={handleResetDevice}
-                onAddClickStepFromNode={(node) =>
-                  handleAddStepFromInspector(node, 'CLICK_NODE')
-                }
-                onAddCopyStepFromNode={(node) =>
-                  handleAddStepFromInspector(node, 'COPY_NODE_TEXT')
-                }
-                onAddPasteStepFromNode={(node) =>
-                  handleAddStepFromInspector(node, 'PASTE_TEXT')
-                }
-              />
-            </aside>
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+              <div
+                className={`xl:col-span-8 ${
+                  mobileEditorTab === 'simulator' ? 'hidden xl:block' : 'block'
+                }`}
+              >
+                <ScriptEditorView
+                  scripts={scripts}
+                  activeScript={activeScript}
+                  onSelectScript={handleSelectScript}
+                  onCreateScript={handleCreateScript}
+                  onUpdateScript={handleUpdateScript}
+                  selectedStepId={selectedStepId}
+                  onSelectStep={setSelectedStepId}
+                  snippets={snippets}
+                  securityPolicy={securityPolicy}
+                  securityCheck={securityCheck}
+                  isRunning={isRunning}
+                  activeRunningStepIndex={activeRunningStepIndex}
+                  onStepByStep={handleStepByStep}
+                  logs={logs}
+                  onClearLogs={() => setLogs([])}
+                  mobileTab={mobileEditorTab}
+                />
+              </div>
+
+              <aside
+                className={`xl:col-span-4 bg-white border border-slate-200 rounded-2xl xl:rounded-xl p-3.5 sm:p-4 flex flex-col gap-3 ${
+                  mobileEditorTab === 'simulator' ? 'flex' : 'hidden xl:flex'
+                }`}
+              >
+                {/* Live execution bar on mobile/tablet when running or after a run */}
+                {(isRunning || currentRunningStep || logs.length > 0) && (
+                  <div className="xl:hidden px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <div className="font-medium text-slate-900 truncate">
+                        {currentRunningStep
+                          ? `Étape ${(activeRunningStepIndex ?? 0) + 1}/${activeScript.steps.length} · ${currentRunningStep.label}`
+                          : logs[logs.length - 1]?.message ?? 'Prêt'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setMobileEditorTab('logs')}
+                      className="text-blue-600 font-medium whitespace-nowrap shrink-0 min-h-[36px] px-2"
+                    >
+                      Journal ({logs.length})
+                    </button>
+                  </div>
+                )}
+
+                <AndroidSimulator
+                  deviceState={deviceState}
+                  highlightedNodeId={highlightedNodeId}
+                  inspectorMode={inspectorMode}
+                  onToggleInspector={() => {
+                    setInspectorMode((prev) => !prev);
+                    setInspectedNode(null);
+                  }}
+                  inspectedNode={inspectedNode}
+                  onInspectNode={setInspectedNode}
+                  onInteractiveNodeClick={handleInteractiveNodeClick}
+                  onGlobalBack={handleGlobalBack}
+                  onGlobalHome={handleGlobalHome}
+                  onResetDevice={handleResetDevice}
+                  onAddClickStepFromNode={(node) => {
+                    handleAddStepFromInspector(node, 'CLICK_NODE');
+                    if (typeof window !== 'undefined' && window.innerWidth < 1280) {
+                      setMobileEditorTab('script');
+                    }
+                  }}
+                  onAddCopyStepFromNode={(node) => {
+                    handleAddStepFromInspector(node, 'COPY_NODE_TEXT');
+                    if (typeof window !== 'undefined' && window.innerWidth < 1280) {
+                      setMobileEditorTab('script');
+                    }
+                  }}
+                  onAddPasteStepFromNode={(node) => {
+                    handleAddStepFromInspector(node, 'PASTE_TEXT');
+                    if (typeof window !== 'undefined' && window.innerWidth < 1280) {
+                      setMobileEditorTab('script');
+                    }
+                  }}
+                />
+              </aside>
+            </div>
           </div>
         )}
 
@@ -640,6 +749,43 @@ export default function App() {
           />
         )}
       </main>
+
+      {/* Fixed Thumb-Zone Bottom Tab Bar (Mobile only, 64px <= 8% of viewport) */}
+      <nav
+        aria-label="Navigation mobile"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-safe"
+      >
+        <div className="grid grid-cols-5 h-16">
+          {navItems.map((item) => {
+            const active = activeView === item.id;
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveView(item.id)}
+                aria-current={active ? 'page' : undefined}
+                className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-1 transition-colors ${
+                  active
+                    ? 'text-blue-600'
+                    : 'text-slate-500 hover:text-slate-900'
+                }`}
+              >
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0 left-3 right-3 h-0.5 bg-blue-600 rounded-b-full"
+                  />
+                )}
+                <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
+                <span className="text-[10px] font-medium tracking-tight truncate max-w-full">
+                  {item.mobileLabel}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }

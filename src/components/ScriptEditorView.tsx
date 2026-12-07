@@ -35,6 +35,7 @@ interface ScriptEditorViewProps {
   onStepByStep: () => void;
   logs: ExecutionLogEntry[];
   onClearLogs: () => void;
+  mobileTab?: 'script' | 'simulator' | 'logs';
 }
 
 const STEP_TYPE_LABELS: Record<StepType, string> = {
@@ -65,6 +66,7 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
   onStepByStep,
   logs,
   onClearLogs,
+  mobileTab = 'script',
 }) => {
   const selectedStep =
     activeScript.steps.find((s) => s.id === selectedStepId) ??
@@ -166,24 +168,31 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
     (app) => app.packageName !== 'com.android.launcher'
   );
 
+  const hideScriptOnMobile = mobileTab === 'logs';
+  const hideLogsOnMobile = mobileTab !== 'logs';
+
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4 sm:gap-5">
       {/* Workspace Preset & Step-by-Step Toolbar */}
-      <div className="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-wrap items-end gap-3 min-w-0">
-          <div className="flex flex-col gap-1">
+      <div
+        className={`${
+          hideScriptOnMobile ? 'hidden xl:flex' : 'flex'
+        } bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-3.5 flex-col sm:flex-row sm:flex-wrap sm:items-end justify-between gap-3`}
+      >
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-3 min-w-0 flex-1">
+          <div className="flex flex-col gap-1 min-w-0 flex-1 sm:max-w-sm">
             <label
               htmlFor="preset-script-select"
               className="text-xs font-medium text-slate-500"
             >
               Scénario d’automatisation
             </label>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <select
                 id="preset-script-select"
                 value={activeScript.id}
                 onChange={(e) => onSelectScript(e.target.value)}
-                className="px-3 py-1.5 text-sm font-medium text-slate-900 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="flex-1 min-w-0 min-h-[44px] sm:min-h-0 px-3 py-2 sm:py-1.5 text-base sm:text-sm font-medium text-slate-900 bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 truncate"
               >
                 {scripts.map((sc) => (
                   <option key={sc.id} value={sc.id}>
@@ -194,7 +203,7 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
               <button
                 type="button"
                 onClick={onCreateScript}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 px-3.5 sm:px-3 py-2 sm:py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl sm:rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Nouveau</span>
@@ -202,46 +211,50 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-col gap-1">
-            <label
-              htmlFor="script-repeat-input"
-              className="text-xs font-medium text-slate-500"
+          <div className="grid grid-cols-2 sm:flex sm:items-end gap-2.5 sm:gap-3">
+            <div className="flex flex-col gap-1">
+              <label
+                htmlFor="script-repeat-input"
+                className="text-xs font-medium text-slate-500 truncate"
+              >
+                Répétitions (max {securityPolicy.maxLoopIterations})
+              </label>
+              <input
+                id="script-repeat-input"
+                type="number"
+                min={1}
+                max={10}
+                value={activeScript.repeatCount}
+                onChange={(e) =>
+                  onUpdateScript({
+                    ...activeScript,
+                    repeatCount: Math.max(1, Number(e.target.value) || 1),
+                  })
+                }
+                className="w-full sm:w-20 min-h-[44px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1.5 text-base sm:text-sm font-mono tabular-nums text-slate-900 bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={onStepByStep}
+              disabled={isRunning || activeScript.steps.length === 0}
+              className="self-end inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl sm:rounded-lg hover:bg-slate-50 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
             >
-              Répétitions (max {securityPolicy.maxLoopIterations})
-            </label>
-            <input
-              id="script-repeat-input"
-              type="number"
-              min={1}
-              max={10}
-              value={activeScript.repeatCount}
-              onChange={(e) =>
-                onUpdateScript({
-                  ...activeScript,
-                  repeatCount: Math.max(1, Number(e.target.value) || 1),
-                })
-              }
-              className="w-20 px-2.5 py-1.5 text-sm font-mono tabular-nums text-slate-900 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
+              <StepForward className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Pas à pas</span>
+            </button>
           </div>
         </div>
-
-        <button
-          type="button"
-          onClick={onStepByStep}
-          disabled={isRunning || activeScript.steps.length === 0}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
-        >
-          <StepForward className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Exécuter pas à pas</span>
-        </button>
       </div>
 
       {/* Security Validation Notice if blocked */}
       {!securityCheck.valid && (
         <div
           role="alert"
-          className="p-3.5 bg-red-50 border border-red-200 rounded-xl flex items-start gap-3 text-xs text-red-900"
+          className={`${
+            hideScriptOnMobile ? 'hidden xl:flex' : 'flex'
+          } p-3.5 bg-red-50 border border-red-200 rounded-2xl sm:rounded-xl items-start gap-3 text-xs text-red-900`}
         >
           <ShieldAlert className="w-4 h-4 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
           <div className="space-y-1">
@@ -258,49 +271,53 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
       )}
 
       {/* Script Steps + Quick Add Bar */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-          <div>
+      <div
+        className={`${
+          hideScriptOnMobile ? 'hidden xl:block' : 'block'
+        } bg-white border border-slate-200 rounded-2xl sm:rounded-xl overflow-hidden`}
+      >
+        <div className="px-4 py-3 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
             <h2 className="text-sm font-semibold text-slate-900">
               Séquence d’actions ({activeScript.steps.length})
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 mt-0.5">
               {activeScript.description}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap pb-0.5 sm:pb-0">
             <button
               type="button"
               onClick={() => addStep('LAUNCH_APP')}
-              className="px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 whitespace-nowrap"
+              className="min-h-[40px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg hover:bg-slate-100 whitespace-nowrap shrink-0"
             >
               + Ouvrir app
             </button>
             <button
               type="button"
               onClick={() => addStep('CLICK_NODE')}
-              className="px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 whitespace-nowrap"
+              className="min-h-[40px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg hover:bg-slate-100 whitespace-nowrap shrink-0"
             >
               + Cliquer bouton
             </button>
             <button
               type="button"
               onClick={() => addStep('COPY_NODE_TEXT')}
-              className="px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 whitespace-nowrap"
+              className="min-h-[40px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg hover:bg-slate-100 whitespace-nowrap shrink-0"
             >
               + Copier texte
             </button>
             <button
               type="button"
               onClick={() => addStep('PASTE_TEXT')}
-              className="px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 whitespace-nowrap"
+              className="min-h-[40px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg hover:bg-slate-100 whitespace-nowrap shrink-0"
             >
               + Coller texte
             </button>
             <button
               type="button"
               onClick={() => addStep('DELAY')}
-              className="px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 whitespace-nowrap"
+              className="min-h-[40px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg hover:bg-slate-100 whitespace-nowrap shrink-0"
             >
               + Pause
             </button>
@@ -319,7 +336,7 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
               return (
                 <div
                   key={step.id}
-                  className={`px-4 py-2.5 flex items-center justify-between gap-3 transition-colors ${
+                  className={`px-3.5 sm:px-4 py-3 sm:py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 transition-colors ${
                     isActiveRun
                       ? 'bg-blue-50'
                       : isSelected
@@ -330,7 +347,7 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onSelectStep(step.id)}
-                    className="flex-1 min-w-0 text-left flex items-center gap-3"
+                    className="flex-1 min-w-0 text-left flex items-center gap-3 min-h-[44px] sm:min-h-0"
                   >
                     <span className="text-xs font-mono tabular-nums text-slate-400 w-6 shrink-0">
                       {String(index + 1).padStart(2, '0')}.
@@ -345,7 +362,7 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
                     </div>
                   </button>
 
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex items-center justify-end gap-1.5 sm:gap-1 pl-9 sm:pl-0 shrink-0">
                     <button
                       type="button"
                       onClick={() =>
@@ -353,39 +370,39 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
                       }
                       aria-label={`${step.enabled ? 'Désactiver' : 'Activer'} l'étape ${step.label}`}
                       title={step.enabled ? 'Désactiver' : 'Activer'}
-                      className={`p-1.5 rounded-lg border transition-colors ${
+                      className={`min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 p-2 sm:p-1.5 flex items-center justify-center rounded-xl sm:rounded-lg border transition-colors ${
                         step.enabled
                           ? 'text-emerald-700 border-emerald-200 bg-emerald-50 hover:bg-emerald-100'
                           : 'text-slate-400 border-slate-200 bg-white hover:bg-slate-100'
                       }`}
                     >
-                      <Power className="w-3.5 h-3.5" aria-hidden="true" />
+                      <Power className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
                       onClick={() => moveStep(index, -1)}
                       disabled={index === 0}
                       aria-label={`Monter l'étape ${step.label}`}
-                      className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+                      className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 p-2 sm:p-1.5 flex items-center justify-center rounded-xl sm:rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30"
                     >
-                      <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
+                      <ArrowUp className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
                       onClick={() => moveStep(index, 1)}
                       disabled={index === activeScript.steps.length - 1}
                       aria-label={`Descendre l'étape ${step.label}`}
-                      className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+                      className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 p-2 sm:p-1.5 flex items-center justify-center rounded-xl sm:rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30"
                     >
-                      <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
+                      <ArrowDown className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
                       onClick={() => deleteStep(step.id)}
                       aria-label={`Supprimer l'étape ${step.label}`}
-                      className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50"
+                      className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 p-2 sm:p-1.5 flex items-center justify-center rounded-xl sm:rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50"
                     >
-                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -398,12 +415,16 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
       {/* Step Parameters + Execution Trace Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {selectedStep && (
-          <div className="lg:col-span-6 bg-white border border-slate-200 rounded-xl p-4 flex flex-col gap-3.5">
+          <div
+            className={`${
+              hideScriptOnMobile ? 'hidden xl:flex' : 'flex'
+            } lg:col-span-6 bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-4 flex-col gap-3.5`}
+          >
             <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
               <h3 className="text-sm font-semibold text-slate-900">
                 Paramètres de l’étape
               </h3>
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-slate-500 truncate">
                 {STEP_TYPE_LABELS[selectedStep.type]}
               </span>
             </div>
@@ -423,7 +444,7 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
                   onChange={(e) =>
                     updateStep(selectedStep.id, { label: e.target.value })
                   }
-                  className="px-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="min-h-[44px] sm:min-h-0 px-3 py-2 sm:py-1.5 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
 
@@ -442,7 +463,7 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
                       type: e.target.value as StepType,
                     })
                   }
-                  className="px-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="min-h-[44px] sm:min-h-0 px-3 py-2 sm:py-1.5 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   {Object.entries(STEP_TYPE_LABELS).map(([k, label]) => (
                     <option key={k} value={k}>
@@ -468,7 +489,7 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
                         packageName: e.target.value,
                       })
                     }
-                    className="px-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg"
+                    className="min-h-[44px] sm:min-h-0 px-3 py-2 sm:py-1.5 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg"
                   >
                     {availablePackages.map((app) => (
                       <option key={app.packageName} value={app.packageName}>
@@ -486,13 +507,14 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
                       })
                     }
                     placeholder="com.exemple.application"
-                    className="px-3 py-1.5 text-sm font-mono bg-slate-50 border border-slate-200 rounded-lg"
+                    className="min-h-[44px] sm:min-h-0 px-3 py-2 sm:py-1.5 text-base sm:text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg"
                   />
                 </div>
               )}
 
               {(selectedStep.type === 'WAIT_NODE' ||
                 selectedStep.type === 'CLICK_NODE' ||
+                selectedStep.type === 'COPY_NODE_TEXT' ||
                 selectedStep.type === 'PASTE_TEXT') && (
                 <>
                   <div className="flex flex-col gap-1">
@@ -513,7 +535,7 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
                           },
                         })
                       }
-                      className="px-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg"
+                      className="min-h-[44px] sm:min-h-0 px-3 py-2 sm:py-1.5 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg"
                     >
                       <option value="resourceId">View ID (resource-id)</option>
                       <option value="text">Texte visible</option>
@@ -543,7 +565,7 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
                         })
                       }
                       placeholder="com.droidflow.messaging:id/btn_send_message"
-                      className="px-3 py-1.5 text-sm font-mono bg-slate-50 border border-slate-200 rounded-lg"
+                      className="min-h-[44px] sm:min-h-0 px-3 py-2 sm:py-1.5 text-base sm:text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg"
                     />
                   </div>
                 </>
@@ -563,7 +585,7 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
                     onChange={(e) =>
                       updateStep(selectedStep.id, { snippetId: e.target.value })
                     }
-                    className="px-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg"
+                    className="min-h-[44px] sm:min-h-0 px-3 py-2 sm:py-1.5 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg"
                   >
                     <option value="">-- Texte personnalisé --</option>
                     {snippets.map((sn) => (
@@ -583,7 +605,7 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
                         })
                       }
                       placeholder="Saisissez le texte à copier/coller..."
-                      className="mt-1 px-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg"
+                      className="mt-1 px-3 py-2 sm:py-1.5 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg"
                     />
                   )}
                 </div>
@@ -608,7 +630,7 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
                         delayMs: Number(e.target.value) || 350,
                       })
                     }
-                    className="px-3 py-1.5 text-sm font-mono tabular-nums bg-slate-50 border border-slate-200 rounded-lg"
+                    className="min-h-[44px] sm:min-h-0 px-3 py-2 sm:py-1.5 text-base sm:text-sm font-mono tabular-nums bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg"
                   />
                 </div>
               )}
@@ -616,9 +638,15 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
           </div>
         )}
 
-        {/* Execution Trace Table */}
+        {/* Execution Trace Table / Mobile Log List */}
         <div
-          className={`${selectedStep ? 'lg:col-span-6' : 'lg:col-span-12'} bg-white border border-slate-200 rounded-xl overflow-hidden`}
+          className={`${
+            hideLogsOnMobile ? 'hidden xl:block' : 'block'
+          } ${
+            selectedStep && mobileTab !== 'logs'
+              ? 'lg:col-span-6'
+              : 'lg:col-span-12'
+          } bg-white border border-slate-200 rounded-2xl sm:rounded-xl overflow-hidden`}
         >
           <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-slate-900">
@@ -628,7 +656,7 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
               <button
                 type="button"
                 onClick={onClearLogs}
-                className="text-xs font-medium text-slate-600 hover:text-slate-900"
+                className="min-h-[36px] sm:min-h-0 px-2 text-xs font-medium text-slate-600 hover:text-slate-900"
               >
                 Effacer
               </button>
@@ -640,44 +668,76 @@ export const ScriptEditorView: React.FC<ScriptEditorViewProps> = ({
               Lancez une exécution pour observer les appels AccessibilityService en direct.
             </div>
           ) : (
-            <div className="overflow-x-auto max-h-[260px] overflow-y-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
-                  <tr>
-                    <th className="py-2 px-3 font-medium">Étape</th>
-                    <th className="py-2 px-3 font-medium">Résultat</th>
-                    <th className="py-2 px-3 font-medium text-right">Temps</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {logs.map((entry) => {
-                    const statusColor =
-                      entry.level === 'success'
-                        ? 'text-emerald-700'
-                        : entry.level === 'security' || entry.level === 'error'
-                          ? 'text-red-700'
-                          : entry.level === 'warning'
-                            ? 'text-amber-700'
-                            : 'text-slate-600';
-                    return (
-                      <tr key={entry.id} className="hover:bg-slate-50">
-                        <td className="py-2 px-3 font-mono tabular-nums text-slate-500 whitespace-nowrap">
+            <>
+              {/* Mobile Log Cards */}
+              <div className="sm:hidden divide-y divide-slate-100 max-h-[380px] overflow-y-auto">
+                {logs.map((entry) => {
+                  const statusColor =
+                    entry.level === 'success'
+                      ? 'text-emerald-700'
+                      : entry.level === 'security' || entry.level === 'error'
+                        ? 'text-red-700'
+                        : entry.level === 'warning'
+                          ? 'text-amber-700'
+                          : 'text-slate-700';
+                  return (
+                    <div key={entry.id} className="px-4 py-3 flex flex-col gap-1">
+                      <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-400">
+                        <span>
                           {entry.stepIndex >= 0
-                            ? `#${entry.stepIndex + 1}`
-                            : 'SYS'}
-                        </td>
-                        <td className={`py-2 px-3 ${statusColor}`}>
-                          {entry.message}
-                        </td>
-                        <td className="py-2 px-3 font-mono tabular-nums text-slate-500 text-right whitespace-nowrap">
-                          {entry.timestampMs} ms
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                            ? `Étape #${entry.stepIndex + 1}`
+                            : 'Système'}
+                        </span>
+                        <span>{entry.timestampMs} ms</span>
+                      </div>
+                      <div className={`text-xs leading-relaxed ${statusColor}`}>
+                        {entry.message}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop / Tablet Log Table */}
+              <div className="hidden sm:block overflow-x-auto max-h-[280px] overflow-y-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
+                    <tr>
+                      <th className="py-2 px-3 font-medium">Étape</th>
+                      <th className="py-2 px-3 font-medium">Résultat</th>
+                      <th className="py-2 px-3 font-medium text-right">Temps</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {logs.map((entry) => {
+                      const statusColor =
+                        entry.level === 'success'
+                          ? 'text-emerald-700'
+                          : entry.level === 'security' || entry.level === 'error'
+                            ? 'text-red-700'
+                            : entry.level === 'warning'
+                              ? 'text-amber-700'
+                              : 'text-slate-600';
+                      return (
+                        <tr key={entry.id} className="hover:bg-slate-50">
+                          <td className="py-2 px-3 font-mono tabular-nums text-slate-500 whitespace-nowrap">
+                            {entry.stepIndex >= 0
+                              ? `#${entry.stepIndex + 1}`
+                              : 'SYS'}
+                          </td>
+                          <td className={`py-2 px-3 ${statusColor}`}>
+                            {entry.message}
+                          </td>
+                          <td className="py-2 px-3 font-mono tabular-nums text-slate-500 text-right whitespace-nowrap">
+                            {entry.timestampMs} ms
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       </div>

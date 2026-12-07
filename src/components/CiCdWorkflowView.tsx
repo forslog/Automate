@@ -37,50 +37,50 @@ export const CiCdWorkflowView: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5 sm:gap-6">
       {/* Top Action & Pipeline Summary */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <GitBranch className="w-4 h-4 text-blue-600" aria-hidden="true" />
+          <div className="flex items-start sm:items-center gap-2">
+            <GitBranch className="w-4 h-4 text-blue-600 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
             <h2 className="text-sm font-semibold text-slate-900">
               Pipeline GitHub Actions : APK versionnés & publication du site web
             </h2>
           </div>
-          <p className="text-xs text-slate-600">
+          <p className="text-xs text-slate-600 leading-relaxed">
             Ce workflow est déjà présent dans{' '}
-            <code className="font-mono text-slate-900">.github/workflows/ci-cd.yml</code>{' '}
+            <code className="font-mono text-slate-900 break-all">.github/workflows/ci-cd.yml</code>{' '}
             et inclus dans l’archive Android Studio exportée.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl sm:rounded-lg hover:bg-slate-50"
           >
             {copied ? (
-              <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+              <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
             ) : (
-              <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+              <Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             )}
-            <span>{copied ? 'Copié' : 'Copier le workflow'}</span>
+            <span className="truncate">{copied ? 'Copié' : 'Copier YAML'}</span>
           </button>
           <button
             type="button"
             onClick={handleDownload}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 px-3.5 sm:px-4 py-2 text-xs font-medium text-white bg-blue-600 rounded-xl sm:rounded-lg hover:bg-blue-700 whitespace-nowrap"
           >
-            <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Télécharger ci-cd.yml</span>
+            <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">Télécharger .yml</span>
           </button>
         </div>
       </div>
 
       {/* 3-Stage Pipeline Strip */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+        <div className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-4">
           <div className="text-xs font-mono text-slate-500 mb-1">
             01. Tests & Build Web
           </div>
@@ -92,19 +92,19 @@ export const CiCdWorkflowView: React.FC = () => {
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <div className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-4">
           <div className="text-xs font-mono text-slate-500 mb-1">
             02. Build APK Versionné
           </div>
           <div className="text-sm font-semibold text-slate-900">
             Gradle 8.9 · Java 17 · SDK 35
           </div>
-          <p className="text-xs text-slate-600 mt-1">
-            Calcule la version (<span className="font-mono">{config.versionPrefix}.N</span> ou tag <span className="font-mono">v*</span>), compile l’APK <span className="font-mono">droidflow-automation-v*.apk</span> et génère le SHA-256.
+          <p className="text-xs text-slate-600 mt-1 break-words">
+            Calcule la version (<span className="font-mono">{config.versionPrefix}.N</span> ou tag <span className="font-mono">v*</span>), compile l’APK <span className="font-mono break-all">droidflow-automation-v*.apk</span> et génère le SHA-256.
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <div className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-4">
           <div className="text-xs font-mono text-slate-500 mb-1">
             03. Publication & Release
           </div>
@@ -117,9 +117,9 @@ export const CiCdWorkflowView: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
         {/* Left Config Form */}
-        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4">
+        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-4 sm:p-5 flex flex-col gap-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <h3 className="text-sm font-semibold text-slate-900">
               Paramètres du workflow
@@ -127,7 +127,7 @@ export const CiCdWorkflowView: React.FC = () => {
             <button
               type="button"
               onClick={() => setConfig(DEFAULT_CICD_CONFIG)}
-              className="text-xs font-medium text-slate-600 hover:text-slate-900"
+              className="min-h-[36px] sm:min-h-0 px-2 text-xs font-medium text-slate-600 hover:text-slate-900"
             >
               Réinitialiser
             </button>
@@ -147,7 +147,7 @@ export const CiCdWorkflowView: React.FC = () => {
               onChange={(e) =>
                 setConfig({ ...config, branchName: e.target.value })
               }
-              className="px-3 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-lg"
+              className="min-h-[44px] sm:min-h-0 px-3 py-2 text-base sm:text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg"
             />
           </div>
 
@@ -166,7 +166,7 @@ export const CiCdWorkflowView: React.FC = () => {
                 setConfig({ ...config, versionPrefix: e.target.value })
               }
               placeholder="1.0"
-              className="px-3 py-2 text-sm font-mono tabular-nums bg-slate-50 border border-slate-200 rounded-lg"
+              className="min-h-[44px] sm:min-h-0 px-3 py-2 text-base sm:text-sm font-mono tabular-nums bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg"
             />
           </div>
 
@@ -186,7 +186,7 @@ export const CiCdWorkflowView: React.FC = () => {
                   webDeployTarget: e.target.value as WebDeployTarget,
                 })
               }
-              className="px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg"
+              className="min-h-[44px] sm:min-h-0 px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg"
             >
               <option value="github-pages">GitHub Pages (actions/deploy-pages)</option>
               <option value="cloudflare-pages">Cloudflare Pages (Wrangler)</option>
@@ -194,13 +194,13 @@ export const CiCdWorkflowView: React.FC = () => {
             </select>
           </div>
 
-          <label className="flex items-start justify-between gap-3 pt-2 border-t border-slate-100 cursor-pointer">
-            <div>
+          <label className="flex items-start justify-between gap-3 pt-3 min-h-[48px] border-t border-slate-100 cursor-pointer">
+            <div className="min-w-0">
               <div className="text-xs font-medium text-slate-900">
                 Signature Release APK (Keystore)
               </div>
-              <div className="text-[11px] text-slate-500">
-                Utilise les secrets GitHub <span className="font-mono">ANDROID_KEYSTORE_BASE64</span> pour signer <span className="font-mono">assembleRelease</span>.
+              <div className="text-[11px] text-slate-500 mt-0.5 break-words">
+                Utilise les secrets GitHub <span className="font-mono break-all">ANDROID_KEYSTORE_BASE64</span> pour signer <span className="font-mono">assembleRelease</span>.
               </div>
             </div>
             <input
@@ -209,16 +209,16 @@ export const CiCdWorkflowView: React.FC = () => {
               onChange={(e) =>
                 setConfig({ ...config, buildSignedRelease: e.target.checked })
               }
-              className="mt-0.5 h-4 w-4 accent-blue-600"
+              className="mt-0.5 h-5 w-5 sm:h-4 sm:w-4 accent-blue-600 shrink-0"
             />
           </label>
 
-          <label className="flex items-start justify-between gap-3 pt-2 border-t border-slate-100 cursor-pointer">
-            <div>
+          <label className="flex items-start justify-between gap-3 pt-3 min-h-[48px] border-t border-slate-100 cursor-pointer">
+            <div className="min-w-0">
               <div className="text-xs font-medium text-slate-900">
                 Créer une Release GitHub automatique
               </div>
-              <div className="text-[11px] text-slate-500">
+              <div className="text-[11px] text-slate-500 mt-0.5">
                 Attache l’APK versionné et son SHA-256 à chaque tag <span className="font-mono">v*</span>.
               </div>
             </div>
@@ -228,24 +228,24 @@ export const CiCdWorkflowView: React.FC = () => {
               onChange={(e) =>
                 setConfig({ ...config, createGitHubRelease: e.target.checked })
               }
-              className="mt-0.5 h-4 w-4 accent-blue-600"
+              className="mt-0.5 h-5 w-5 sm:h-4 sm:w-4 accent-blue-600 shrink-0"
             />
           </label>
 
           {(config.buildSignedRelease ||
             config.webDeployTarget === 'cloudflare-pages') && (
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-[11px] text-slate-700 space-y-1">
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg text-[11px] text-slate-700 space-y-1">
               <div className="font-semibold text-slate-900 flex items-center gap-1.5">
-                <PackageCheck className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+                <PackageCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
                 <span>Secrets GitHub requis</span>
               </div>
               {config.buildSignedRelease && (
-                <div className="font-mono text-[11px] text-slate-600">
+                <div className="font-mono text-[11px] text-slate-600 break-words">
                   ANDROID_KEYSTORE_BASE64 · ANDROID_KEYSTORE_PASSWORD · ANDROID_KEY_ALIAS · ANDROID_KEY_PASSWORD
                 </div>
               )}
               {config.webDeployTarget === 'cloudflare-pages' && (
-                <div className="font-mono text-[11px] text-slate-600">
+                <div className="font-mono text-[11px] text-slate-600 break-words">
                   CLOUDFLARE_API_TOKEN · CLOUDFLARE_ACCOUNT_ID
                 </div>
               )}
@@ -254,16 +254,16 @@ export const CiCdWorkflowView: React.FC = () => {
         </div>
 
         {/* Right YAML Preview */}
-        <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-4 py-2.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
-            <span className="text-xs font-mono font-medium text-slate-700">
+        <div className="lg:col-span-8 bg-white border border-slate-200 rounded-2xl sm:rounded-xl overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+            <span className="text-xs font-mono font-medium text-slate-700 truncate">
               .github/workflows/ci-cd.yml
             </span>
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-slate-500 whitespace-nowrap shrink-0">
               GitHub Actions YAML
             </span>
           </div>
-          <pre className="p-4 bg-slate-950 text-slate-100 text-xs font-mono overflow-x-auto leading-relaxed max-h-[560px] overflow-y-auto">
+          <pre className="p-3.5 sm:p-4 bg-slate-950 text-slate-100 text-[11px] sm:text-xs font-mono overflow-x-auto leading-relaxed max-h-[380px] sm:max-h-[560px] overflow-y-auto">
             <code>{yamlOutput}</code>
           </pre>
         </div>

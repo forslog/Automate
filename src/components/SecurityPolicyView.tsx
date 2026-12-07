@@ -45,35 +45,35 @@ export const SecurityPolicyView: React.FC<SecurityPolicyViewProps> = ({
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <div className="lg:col-span-7 flex flex-col gap-6">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+      <div className="lg:col-span-7 flex flex-col gap-5 sm:gap-6">
         {/* Guardrails Configuration */}
-        <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-5">
-          <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-4 sm:p-5 flex flex-col gap-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div>
               <h2 className="text-sm font-semibold text-slate-900">
                 Garde-fous d’exécution et sécurité sans root
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 mt-0.5">
                 Ces règles sont appliquées à la fois dans le simulateur et dans le code Kotlin généré.
               </p>
             </div>
             <button
               type="button"
               onClick={onResetDefaults}
-              className="text-xs font-medium text-slate-600 hover:text-slate-900"
+              className="self-start sm:self-auto min-h-[36px] sm:min-h-0 px-2 sm:px-0 text-xs font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap shrink-0"
             >
               Rétablir par défaut
             </button>
           </div>
 
           <div className="flex flex-col gap-4">
-            <label className="flex items-start justify-between gap-4 cursor-pointer">
+            <label className="flex items-start justify-between gap-4 min-h-[48px] cursor-pointer">
               <div>
                 <div className="text-sm font-medium text-slate-900">
                   Mode sans Root strict (API AccessibilityService uniquement)
                 </div>
-                <div className="text-xs text-slate-500">
+                <div className="text-xs text-slate-500 mt-0.5">
                   Interdit tout appel shell su, ADB privilégié ou modification système.
                 </div>
               </div>
@@ -86,16 +86,16 @@ export const SecurityPolicyView: React.FC<SecurityPolicyViewProps> = ({
                     blockRootUsage: e.target.checked,
                   })
                 }
-                className="mt-1 h-4 w-4 accent-blue-600"
+                className="mt-1 h-5 w-5 sm:h-4 sm:w-4 accent-blue-600 shrink-0"
               />
             </label>
 
-            <label className="flex items-start justify-between gap-4 cursor-pointer pt-3 border-t border-slate-100">
+            <label className="flex items-start justify-between gap-4 min-h-[48px] cursor-pointer pt-3 border-t border-slate-100">
               <div>
                 <div className="text-sm font-medium text-slate-900">
                   Restreindre aux applications de la liste blanche
                 </div>
-                <div className="text-xs text-slate-500">
+                <div className="text-xs text-slate-500 mt-0.5">
                   Le service ignore automatiquement toute fenêtre hors des packages approuvés (banques, paramètres sensibles, etc.).
                 </div>
               </div>
@@ -108,16 +108,16 @@ export const SecurityPolicyView: React.FC<SecurityPolicyViewProps> = ({
                     enforcePackageAllowlist: e.target.checked,
                   })
                 }
-                className="mt-1 h-4 w-4 accent-blue-600"
+                className="mt-1 h-5 w-5 sm:h-4 sm:w-4 accent-blue-600 shrink-0"
               />
             </label>
 
-            <label className="flex items-start justify-between gap-4 cursor-pointer pt-3 border-t border-slate-100">
+            <label className="flex items-start justify-between gap-4 min-h-[48px] cursor-pointer pt-3 border-t border-slate-100">
               <div>
                 <div className="text-sm font-medium text-slate-900">
                   Arrêt d’urgence matériel (Touche Volume Bas)
                 </div>
-                <div className="text-xs text-slate-500">
+                <div className="text-xs text-slate-500 mt-0.5">
                   Interrompt immédiatement toute boucle ou saisie automatisée dès une pression sur Volume Bas.
                 </div>
               </div>
@@ -130,16 +130,16 @@ export const SecurityPolicyView: React.FC<SecurityPolicyViewProps> = ({
                     enableEmergencyStopShortcut: e.target.checked,
                   })
                 }
-                className="mt-1 h-4 w-4 accent-blue-600"
+                className="mt-1 h-5 w-5 sm:h-4 sm:w-4 accent-blue-600 shrink-0"
               />
             </label>
 
-            <label className="flex items-start justify-between gap-4 cursor-pointer pt-3 border-t border-slate-100">
+            <label className="flex items-start justify-between gap-4 min-h-[48px] cursor-pointer pt-3 border-t border-slate-100">
               <div>
                 <div className="text-sm font-medium text-slate-900">
                   Tronquer les textes collés dans les journaux
                 </div>
-                <div className="text-xs text-slate-500">
+                <div className="text-xs text-slate-500 mt-0.5">
                   Évite d’exposer des messages clients complets dans les logs locaux.
                 </div>
               </div>
@@ -152,7 +152,7 @@ export const SecurityPolicyView: React.FC<SecurityPolicyViewProps> = ({
                     redactSensitiveLogs: e.target.checked,
                   })
                 }
-                className="mt-1 h-4 w-4 accent-blue-600"
+                className="mt-1 h-5 w-5 sm:h-4 sm:w-4 accent-blue-600 shrink-0"
               />
             </label>
           </div>
@@ -177,7 +177,7 @@ export const SecurityPolicyView: React.FC<SecurityPolicyViewProps> = ({
                     maxStepsPerRun: Math.max(5, Number(e.target.value) || 40),
                   })
                 }
-                className="px-3 py-2 text-sm font-mono tabular-nums bg-slate-50 border border-slate-200 rounded-lg"
+                className="min-h-[44px] sm:min-h-0 px-3 py-2 text-base sm:text-sm font-mono tabular-nums bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg"
               />
             </div>
 
@@ -200,7 +200,7 @@ export const SecurityPolicyView: React.FC<SecurityPolicyViewProps> = ({
                     maxLoopIterations: Math.max(1, Number(e.target.value) || 5),
                   })
                 }
-                className="px-3 py-2 text-sm font-mono tabular-nums bg-slate-50 border border-slate-200 rounded-lg"
+                className="min-h-[44px] sm:min-h-0 px-3 py-2 text-base sm:text-sm font-mono tabular-nums bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg"
               />
             </div>
 
@@ -227,30 +227,30 @@ export const SecurityPolicyView: React.FC<SecurityPolicyViewProps> = ({
                     ),
                   })
                 }
-                className="px-3 py-2 text-sm font-mono tabular-nums bg-slate-50 border border-slate-200 rounded-lg"
+                className="min-h-[44px] sm:min-h-0 px-3 py-2 text-base sm:text-sm font-mono tabular-nums bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg"
               />
             </div>
           </div>
         </div>
 
         {/* Allowlist Manager */}
-        <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4">
+        <div className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-4 sm:p-5 flex flex-col gap-4">
           <h3 className="text-sm font-semibold text-slate-900">
             Liste blanche des applications autorisées ({policy.allowedPackages.length})
           </h3>
 
-          <form onSubmit={handleAddPackage} className="flex gap-2">
+          <form onSubmit={handleAddPackage} className="flex flex-col sm:flex-row gap-2">
             <input
               type="text"
               aria-label="Ajouter un identifiant de package Android"
               value={newPackage}
               onChange={(e) => setNewPackage(e.target.value)}
               placeholder="Ex. com.whatsapp ou com.Slack"
-              className="flex-1 px-3 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-lg"
+              className="flex-1 min-w-0 min-h-[44px] sm:min-h-0 px-3 py-2 text-base sm:text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg"
             />
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 px-4 py-2 text-xs font-medium text-white bg-blue-600 rounded-xl sm:rounded-lg hover:bg-blue-700 whitespace-nowrap shrink-0"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Autoriser</span>
@@ -263,20 +263,20 @@ export const SecurityPolicyView: React.FC<SecurityPolicyViewProps> = ({
             </div>
           )}
 
-          <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg">
+          <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl sm:rounded-lg">
             {policy.allowedPackages.map((pkg) => (
               <div
                 key={pkg}
                 className="px-3 py-2.5 flex items-center justify-between gap-2 text-xs"
               >
-                <span className="font-mono text-slate-800">{pkg}</span>
+                <span className="font-mono text-slate-800 min-w-0 truncate">{pkg}</span>
                 <button
                   type="button"
                   onClick={() => removePackage(pkg)}
                   aria-label={`Retirer ${pkg} de la liste blanche`}
-                  className="p-1 text-slate-400 hover:text-red-600 rounded"
+                  className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 p-2 sm:p-1 flex items-center justify-center text-slate-400 hover:text-red-600 rounded-lg shrink-0"
                 >
-                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
                 </button>
               </div>
             ))}
@@ -285,9 +285,9 @@ export const SecurityPolicyView: React.FC<SecurityPolicyViewProps> = ({
       </div>
 
       {/* Right Column: Android Security & Compliance Summary */}
-      <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4">
+      <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-4 sm:p-5 flex flex-col gap-4">
         <div className="flex items-center gap-2">
-          <Lock className="w-4 h-4 text-slate-700" aria-hidden="true" />
+          <Lock className="w-4 h-4 text-slate-700 shrink-0" aria-hidden="true" />
           <h3 className="text-sm font-semibold text-slate-900">
             Architecture de confiance Android
           </h3>

@@ -73,10 +73,14 @@ export function generateCiCdWorkflowYaml(config: CiCdConfig): string {
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: "npm"
 
       - name: Installer les dépendances
-        run: npm ci
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
 
       - name: Exécuter les tests unitaires
         run: npx tsx --test src/engine/executor.test.ts
@@ -100,12 +104,19 @@ export function generateCiCdWorkflowYaml(config: CiCdConfig): string {
   const generateAndroidStep = isRootAndroid
     ? ''
     : `
-      - name: Générer les sources Android Kotlin
+      - name: Configurer Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: "npm"
-      - run: npm ci && npx tsx scripts/generate-android-project.ts
+
+      - name: Générer les sources Android Kotlin
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+          npx tsx scripts/generate-android-project.ts
 `;
 
   const releaseStep = config.createGitHubRelease

@@ -93,12 +93,12 @@ export const AndroidSimulator: React.FC<AndroidSimulatorProps> = ({
             Arbre d’accessibilité · Sans root
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={onToggleInspector}
             aria-pressed={inspectorMode}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 px-3 py-1.5 text-xs font-medium rounded-xl sm:rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
               inspectorMode
                 ? 'bg-blue-600 text-white border-blue-600'
                 : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
@@ -112,9 +112,9 @@ export const AndroidSimulator: React.FC<AndroidSimulatorProps> = ({
             onClick={onResetDevice}
             aria-label="Réinitialiser l'appareil virtuel"
             title="Réinitialiser l'appareil"
-            className="inline-flex items-center justify-center p-1.5 text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors"
+            className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 p-2 sm:p-1.5 text-slate-600 bg-white border border-slate-200 rounded-xl sm:rounded-lg hover:bg-slate-50 transition-colors"
           >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+            <RotateCcw className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -122,9 +122,9 @@ export const AndroidSimulator: React.FC<AndroidSimulatorProps> = ({
       {/* Smartphone Frame */}
       <div
         data-testid="android-device-frame"
-        className="mx-auto w-full max-w-[320px] rounded-[28px] bg-slate-900 p-2.5 shadow-sm border border-slate-800"
+        className="mx-auto w-full max-w-[320px] rounded-[28px] bg-slate-900 p-2 sm:p-2.5 shadow-sm border border-slate-800"
       >
-        <div className="rounded-[20px] bg-white overflow-hidden flex flex-col min-h-[470px]">
+        <div className="rounded-[20px] bg-white overflow-hidden flex flex-col min-h-[430px] sm:min-h-[470px]">
           {/* Android Status Bar */}
           <div className="flex items-center justify-between px-4 py-2 bg-slate-950 text-white text-[11px] font-mono tabular-nums">
             <span>12:30</span>
@@ -233,7 +233,7 @@ export const AndroidSimulator: React.FC<AndroidSimulatorProps> = ({
                       key={node.id}
                       type="button"
                       onClick={() => handleNodePress(node)}
-                      className={`w-full text-left px-3 py-2.5 rounded-lg border text-xs font-medium transition-all flex items-center justify-between gap-2 ${
+                      className={`w-full text-left min-h-[42px] px-3 py-2.5 rounded-lg border text-xs font-medium transition-all flex items-center justify-between gap-2 ${
                         isPrimaryBtn && !isBack
                           ? 'bg-slate-900 text-white border-slate-900 hover:bg-slate-800'
                           : 'bg-white text-slate-800 border-slate-200 hover:bg-slate-100'
@@ -375,7 +375,7 @@ export const AndroidSimulator: React.FC<AndroidSimulatorProps> = ({
               type="button"
               onClick={onGlobalBack}
               aria-label="Bouton Retour Android"
-              className="py-2.5 flex items-center justify-center hover:bg-slate-900 hover:text-white transition-colors"
+              className="min-h-[44px] py-2.5 flex items-center justify-center hover:bg-slate-900 hover:text-white transition-colors"
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -383,7 +383,7 @@ export const AndroidSimulator: React.FC<AndroidSimulatorProps> = ({
               type="button"
               onClick={onGlobalHome}
               aria-label="Bouton Accueil Android"
-              className="py-2.5 flex items-center justify-center hover:bg-slate-900 hover:text-white transition-colors"
+              className="min-h-[44px] py-2.5 flex items-center justify-center hover:bg-slate-900 hover:text-white transition-colors"
             >
               <Home className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -391,7 +391,7 @@ export const AndroidSimulator: React.FC<AndroidSimulatorProps> = ({
               type="button"
               onClick={onResetDevice}
               aria-label="Réinitialiser l'état Android"
-              className="py-2.5 flex items-center justify-center hover:bg-slate-900 hover:text-white transition-colors text-[11px] font-mono"
+              className="min-h-[44px] py-2.5 flex items-center justify-center hover:bg-slate-900 hover:text-white transition-colors text-[11px] font-mono"
             >
               RAZ
             </button>
@@ -415,7 +415,7 @@ export const AndroidSimulator: React.FC<AndroidSimulatorProps> = ({
 
           {!inspectedNode ? (
             <p className="text-xs text-slate-500">
-              Cliquez sur un élément dans l’écran Android ci-dessus pour inspecter son identifiant et l’ajouter au script.
+              Touchez un élément dans l’écran Android ci-dessus pour inspecter son identifiant et l’ajouter au script.
             </p>
           ) : (
             <>
@@ -430,12 +430,12 @@ export const AndroidSimulator: React.FC<AndroidSimulatorProps> = ({
                   {String(inspectedNode.editable)}
                 </div>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
                 {inspectedNode.clickable && (
                   <button
                     type="button"
                     onClick={() => onAddClickStepFromNode(inspectedNode)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-0 px-3 py-2 sm:py-1.5 text-xs font-medium bg-blue-600 text-white rounded-xl sm:rounded-lg hover:bg-blue-700 transition-colors"
                   >
                     <MousePointerClick className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Ajouter un clic</span>
@@ -445,7 +445,7 @@ export const AndroidSimulator: React.FC<AndroidSimulatorProps> = ({
                   <button
                     type="button"
                     onClick={() => onAddCopyStepFromNode(inspectedNode)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white text-slate-800 border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-0 px-3 py-2 sm:py-1.5 text-xs font-medium bg-white text-slate-800 border border-slate-200 rounded-xl sm:rounded-lg hover:bg-slate-50 transition-colors"
                   >
                     <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Ajouter copie texte</span>
@@ -455,7 +455,7 @@ export const AndroidSimulator: React.FC<AndroidSimulatorProps> = ({
                   <button
                     type="button"
                     onClick={() => onAddPasteStepFromNode(inspectedNode)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-0 px-3 py-2 sm:py-1.5 text-xs font-medium bg-slate-900 text-white rounded-xl sm:rounded-lg hover:bg-slate-800 transition-colors"
                   >
                     <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Ajouter collage texte</span>
