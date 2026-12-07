@@ -107,10 +107,10 @@ jobs:
           SECRET_KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -n "$SECRET_KEYSTORE_B64" ]; then
-            echo "$SECRET_KEYSTORE_B64" | base64 -d > android/app/release-keystore.jks
+            echo "$SECRET_KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > android/app/release-keystore.jks
             echo "ANDROID_KEYSTORE_PASSWORD=$SECRET_STORE_PASS" >> "$GITHUB_ENV"
-            echo "ANDROID_KEY_ALIAS=$SECRET_KEY_ALIAS" >> "$GITHUB_ENV"
-            echo "ANDROID_KEY_PASSWORD=$SECRET_KEY_PASS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=${SECRET_KEY_ALIAS:-droidflow-release}" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=${SECRET_KEY_PASS:-$SECRET_STORE_PASS}" >> "$GITHUB_ENV"
           else
             EPHEMERAL_PASS=$(openssl rand -hex 16)
             echo "::add-mask::$EPHEMERAL_PASS"

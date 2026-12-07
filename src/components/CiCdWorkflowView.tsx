@@ -6,6 +6,7 @@ import {
   type CiCdConfig,
   type WebDeployTarget,
 } from '../engine/cicdGenerator';
+import { KeystoreGeneratorCard } from './KeystoreGeneratorCard';
 
 export const CiCdWorkflowView: React.FC = () => {
   const [config, setConfig] = useState<CiCdConfig>(DEFAULT_CICD_CONFIG);
@@ -268,6 +269,9 @@ export const CiCdWorkflowView: React.FC = () => {
           </pre>
         </div>
       </div>
+
+      {/* Client-side Android Release Keystore Generator */}
+      <KeystoreGeneratorCard />
     </div>
   );
 };

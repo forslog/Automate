@@ -19,6 +19,17 @@ import {
   DEFAULT_CICD_CONFIG,
   generateCiCdWorkflowYaml,
 } from './cicdGenerator';
+import {
+  buildKeytoolCliCommand,
+  DEFAULT_KEYSTORE_PARAMS,
+  generateAndroidKeystore,
+  generateStrongKeystorePassword,
+  validateKeystoreParams,
+} from './keystoreGenerator';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 test('security validator blocks non-allowlisted packages and enforces step limit', () => {
   const unsafeScript = {
@@ -223,4 +234,51 @@ test('CI/CD workflow generator builds signed versioned APKs and publishes websit
   assert.ok(debugCloudflareYaml.includes('assembleDebug'));
   assert.ok(debugCloudflareYaml.includes('cloudflare/wrangler-action@v3'));
   assert.ok(debugCloudflareYaml.includes('VNAME="2.3.${{ github.run_number }}"'));
+});
+
+test('Android keystore generator creates valid PKCS#12 keystore readable by OpenSSL and base64 CI secrets', () => {
+  const pw = generateStrongKeystorePassword(20);
+  assert.equal(pw.length, 20);
+
+  const badValidation = validateKeystoreParams({
+    ...DEFAULT_KEYSTORE_PARAMS,
+    password: '123',
+  });
+  assert.ok(badValidation?.includes('6 caractères'));
+
+  const result = generateAndroidKeystore({
+    ...DEFAULT_KEYSTORE_PARAMS,
+    password: pw,
+  });
+
+  assert.equal(result.filename, 'release-keystore.jks');
+  assert.equal(result.alias, 'droidflow-release');
+  assert.ok(result.keystoreBytes.byteLength > 1000);
+  assert.match(result.sha256Fingerprint, /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
+  assert.match(result.sha1Fingerprint, /^([0-9A-F]{2}:){19}[0-9A-F]{2}$/);
+
+  const decoded = Buffer.from(result.keystoreBase64, 'base64');
+  assert.deepEqual(Buffer.from(result.keystoreBytes), decoded);
+
+  const cli = buildKeytoolCliCommand({
+    ...DEFAULT_KEYSTORE_PARAMS,
+    password: pw,
+  });
+  assert.ok(cli.includes('keytool -genkeypair'));
+  assert.ok(cli.includes('-storetype PKCS12'));
+
+  const tempDir = mkdtempSync(join(tmpdir(), 'droidflow-ks-'));
+  try {
+    const ksFile = join(tempDir, 'release-keystore.jks');
+    writeFileSync(ksFile, decoded);
+    const info = execFileSync(
+      'openssl',
+      ['pkcs12', '-in', ksFile, '-noout', '-info', '-passin', `pass:${pw}`],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+    );
+    // OpenSSL writes -info summary to stderr or stdout depending on version; command exit 0 guarantees valid PKCS#12 + MAC + password
+    assert.equal(typeof info, 'string');
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
 });
