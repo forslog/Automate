@@ -218,9 +218,18 @@ class AutomationAccessibilityService : AccessibilityService() {
                     return
                 }
                 val launchIntent = packageManager.getLaunchIntentForPackage(step.packageName)?.apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
+                    )
                 }
-                if (launchIntent != null) startActivity(launchIntent)
+                if (launchIntent != null) {
+                    try {
+                        startActivity(launchIntent)
+                    } catch (_: Exception) {
+                    }
+                }
                 950L
             }
             is Step.WaitForNode -> MIN_HUMAN_DELAY_MS
@@ -394,13 +403,17 @@ ${stepsDsl}
   const mainActivityKotlin = `package com.droidflow.automation
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.database.ContentObserver
+import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import android.text.TextUtils
 import android.view.View
@@ -418,8 +431,10 @@ import com.droidflow.automation.service.AutomationAccessibilityService
 class MainActivity : AppCompatActivity() {
 
     private lateinit var statusText: TextView
+    private lateinit var diagnosticText: TextView
     private lateinit var scriptTitleText: TextView
     private lateinit var openSettingsBtn: Button
+    private lateinit var batterySettingsBtn: Button
     private lateinit var runBtn: Button
     private lateinit var stopBtn: Button
 
@@ -438,6 +453,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    @SuppressLint("BatteryLife")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -462,8 +478,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         statusText = findViewById(R.id.tv_service_status)
+        diagnosticText = findViewById(R.id.tv_diagnostic_status)
         scriptTitleText = findViewById(R.id.tv_script_title)
         openSettingsBtn = findViewById(R.id.btn_open_accessibility)
+        batterySettingsBtn = findViewById(R.id.btn_battery_settings)
         runBtn = findViewById(R.id.btn_start_script)
         stopBtn = findViewById(R.id.btn_stop_script)
 
@@ -474,19 +492,38 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
 
+        batterySettingsBtn.setOnClickListener {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            val ignoring = pm?.isIgnoringBatteryOptimizations(packageName) == true
+            if (!ignoring) {
+                try {
+                    val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                        data = Uri.parse("package:" + packageName)
+                    }
+                    startActivity(intent)
+                    return@setOnClickListener
+                } catch (_: Exception) {
+                }
+            }
+            val detailsIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:" + packageName)
+            }
+            startActivity(detailsIntent)
+        }
+
         runBtn.setOnClickListener {
             val service = AutomationAccessibilityService.instance
             if (service == null) {
                 if (isEnabledInSystemSettings()) {
                     Toast.makeText(
                         this,
-                        "Le service est activé mais Android ne l'a pas encore lié. Désactivez puis réactivez DroidFlow Automation dans Accessibilité.",
+                        "Service activé dans Applications téléchargées, mais ColorOS bloque ou retarde la liaison. Désactivez/réactivez le service et autorisez l'activité en arrière-plan.",
                         Toast.LENGTH_LONG
                     ).show()
                 } else {
                     Toast.makeText(
                         this,
-                        "Activez d'abord DroidFlow Automation dans Paramètres > Accessibilité.",
+                        "Activez d'abord DroidFlow Automation dans Paramètres > Accessibilité > Applications téléchargées.",
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -527,7 +564,7 @@ class MainActivity : AppCompatActivity() {
         } catch (_: SecurityException) {
         }
         refreshServiceStatus()
-        // Certains appareils (ColorOS, MIUI, HyperOS) lient le service quelques instants après onResume
+        // ColorOS 16 / Android 16 peut lier le service quelques instants après onResume
         uiHandler.postDelayed({ refreshServiceStatus() }, 350L)
         uiHandler.postDelayed({ refreshServiceStatus() }, 1000L)
     }
@@ -545,12 +582,29 @@ class MainActivity : AppCompatActivity() {
     private fun refreshServiceStatus() {
         val connected = AutomationAccessibilityService.instance != null
         val enabledInSettings = connected || isEnabledInSystemSettings()
+        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val batteryUnrestricted = pm?.isIgnoringBatteryOptimizations(packageName) == true
 
-        statusText.text = when {
-            connected -> "Service d'accessibilité actif et connecté (Sans root)"
-            enabledInSettings -> "Service activé dans Paramètres — connexion système en cours…"
-            else -> "Service d'accessibilité inactif — activation requise"
+        when {
+            connected -> {
+                statusText.text = "Service d'accessibilité actif et connecté (Sans root)"
+                statusText.setTextColor(Color.parseColor("#15803D"))
+            }
+            enabledInSettings -> {
+                statusText.text = "Service activé dans Applications téléchargées — liaison système en cours…"
+                statusText.setTextColor(Color.parseColor("#B45309"))
+            }
+            else -> {
+                statusText.text = "Service d'accessibilité inactif — activation requise"
+                statusText.setTextColor(Color.parseColor("#B91C1C"))
+            }
         }
+
+        diagnosticText.text =
+            "Accessibilité : " + (if (enabledInSettings) "Activé" else "Inactif") +
+                " · Service lié : " + (if (connected) "Oui" else "En attente") +
+                " · Batterie libre : " + (if (batteryUnrestricted) "Oui" else "Restreinte")
+
         runBtn.isEnabled = enabledInSettings
     }
 
@@ -588,7 +642,9 @@ class MainActivity : AppCompatActivity() {
             while (splitter.hasNext()) {
                 val entry = splitter.next()
                 val parsed = ComponentName.unflattenFromString(entry)
-                if (parsed == expectedComponent) {
+                if (parsed == expectedComponent ||
+                    (entry.contains(packageName) && entry.contains("AutomationAccessibilityService"))
+                ) {
                     return true
                 }
             }
@@ -629,7 +685,16 @@ class MainActivity : AppCompatActivity() {
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:textColor="#334155"
-            android:textSize="14sp" />
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tv_diagnostic_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="#64748B"
+            android:textSize="12sp" />
 
         <TextView
             android:id="@+id/tv_script_title"
@@ -659,10 +724,18 @@ class MainActivity : AppCompatActivity() {
             android:text="@string/btn_enable_accessibility" />
 
         <Button
+            android:id="@+id/btn_battery_settings"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:minHeight="48dp"
+            android:text="@string/btn_battery_app_settings" />
+
+        <Button
             android:id="@+id/btn_start_script"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="10dp"
             android:minHeight="48dp"
             android:text="@string/btn_run_script" />
 
@@ -670,7 +743,7 @@ class MainActivity : AppCompatActivity() {
             android:id="@+id/btn_stop_script"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="10dp"
             android:minHeight="48dp"
             android:text="@string/btn_stop_script" />
     </LinearLayout>
@@ -685,13 +758,17 @@ class MainActivity : AppCompatActivity() {
     android:canPerformGestures="true"
     android:canRetrieveWindowContent="true"${policy.enableEmergencyStopShortcut ? '\n    android:canRequestFilterKeyEvents="true"' : ''}
     android:description="@string/accessibility_service_description"
-    android:notificationTimeout="120"${policy.enforcePackageAllowlist && policy.allowedPackages.length > 0 ? `\n    android:packageNames="${policy.allowedPackages.join(',')}"` : ''} />
+    android:notificationTimeout="120"
+    android:settingsActivity="com.droidflow.automation.MainActivity"
+    android:summary="@string/accessibility_service_summary"${policy.enforcePackageAllowlist && policy.allowedPackages.length > 0 ? `\n    android:packageNames="${policy.allowedPackages.join(',')}"` : ''} />
 `;
 
   const manifestXml = `<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- Aucune permission Root (su) requise. API AccessibilityService officielle uniquement. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
     <queries>
 ${policy.allowedPackages.map((pkg) => `        <package android:name="${pkg}" />`).join('\n')}
     </queries>
@@ -827,10 +904,12 @@ ${policy.allowedPackages.map((pkg) => `        <package android:name="${pkg}" />
   const stringsXml = `<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">DroidFlow Automation</string>
+    <string name="accessibility_service_summary">Automatisation sécurisée sans root</string>
     <string name="accessibility_service_description">Automatise de manière sécurisée et sans root l’ouverture des applications autorisées, les clics sur les boutons et le collage de textes prédéfinis.</string>
-    <string name="accessibility_activation_guide">Dans Paramètres &gt; Accessibilité &gt; Services installés, sélectionnez DroidFlow Automation puis activez « Utiliser DroidFlow Automation » et confirmez l’autorisation. Sur Android 13+, si l’option est grisée après installation d’un APK, ouvrez Paramètres &gt; Applications &gt; DroidFlow Automation &gt; menu ⋮ &gt; Autoriser les paramètres restreints.</string>
+    <string name="accessibility_activation_guide">Sur ColorOS 16 / Android 13–16 : ouvrez Paramètres &gt; Accessibilité &gt; Applications téléchargées (ou Services installés) &gt; DroidFlow Automation et activez le service. Si le bouton est grisé ou si la liaison reste en attente, ouvrez Informations sur l’appli &gt; menu ⋮ &gt; Autoriser les paramètres restreints, puis autorisez la batterie sans restriction / activité en arrière-plan.</string>
     <string name="active_script_label">Scénario actif : %1$s</string>
     <string name="btn_enable_accessibility">1. Activer dans Paramètres Accessibilité</string>
+    <string name="btn_battery_app_settings">Batterie &amp; Arrière-plan (ColorOS)</string>
     <string name="btn_run_script">2. Exécuter le scénario</string>
     <string name="btn_stop_script">Arrêt d’urgence</string>
 </resources>

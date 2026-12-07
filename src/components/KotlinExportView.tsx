@@ -229,7 +229,7 @@ export const KotlinExportView: React.FC<KotlinExportViewProps> = ({
             <div className="font-semibold text-slate-900 mb-1">
               03. Activer dans Accessibilité
             </div>
-            Ouvrez <strong>Paramètres → Accessibilité → Services installés → DroidFlow Automation</strong> et activez <strong>Utiliser DroidFlow Automation</strong> (sur Android 13+, autorisez d’abord les <em>paramètres restreints</em> via Info appli → menu ⋮ si l’APK vient hors Play Store).
+            Ouvrez <strong>Paramètres → Accessibilité → Applications téléchargées (ou Services installés) → DroidFlow Automation</strong> et activez le service. Sur ColorOS 16 / Android 13–16, autorisez aussi les <em>paramètres restreints</em> et la <em>batterie sans restriction</em> dans Informations sur l’appli.
           </li>
           <li className="p-3 bg-slate-50 rounded-xl sm:rounded-lg border border-slate-200">
             <div className="font-semibold text-slate-900 mb-1">

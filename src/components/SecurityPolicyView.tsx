@@ -342,15 +342,16 @@ export const SecurityPolicyView: React.FC<SecurityPolicyViewProps> = ({
             </div>
             <ol className="list-decimal list-inside space-y-1 text-slate-700">
               <li>
-                Ouvrir <strong className="text-slate-900">Paramètres → Accessibilité → Applications / Services installés</strong>.
+                Ouvrir <strong className="text-slate-900">Paramètres → Accessibilité → Applications téléchargées / Services installés</strong>.
               </li>
               <li>
-                Toucher <strong className="text-slate-900">DroidFlow Automation</strong> puis activer <strong className="text-slate-900">Utiliser DroidFlow Automation</strong> (et accepter la fenêtre système).
+                Toucher <strong className="text-slate-900">DroidFlow Automation</strong> puis activer l’interrupteur (et accepter la fenêtre système).
               </li>
               <li>
                 <span className="text-slate-600">
-                  Android 13+ (APK hors Play Store) : si l’interrupteur est bloqué (« Paramètre restreint »), ouvrir{' '}
-                  <strong className="text-slate-900">Paramètres → Applications → DroidFlow Automation → Menu ⋮ → Autoriser les paramètres restreints</strong>.
+                  ColorOS 16 / Android 13–16 (APK hors Play Store) : si bloqué, ouvrir{' '}
+                  <strong className="text-slate-900">Informations sur l’appli → Menu ⋮ → Autoriser les paramètres restreints</strong> et activer{' '}
+                  <strong className="text-slate-900">Batterie / Activité en arrière-plan sans restriction</strong>.
                 </span>
               </li>
             </ol>
