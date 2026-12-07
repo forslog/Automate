@@ -49,6 +49,19 @@ export interface SecurityPolicy {
   redactSensitiveLogs: boolean;
 }
 
+export type GeminiReplyTone = 'professionnel' | 'amical' | 'concis' | 'commercial';
+export type GeminiReplyLanguage = 'fr' | 'auto' | 'en';
+
+export interface GeminiSettings {
+  enabled: boolean;
+  fastMode: boolean;
+  autoFallbackOnQuota: boolean;
+  replyTone: GeminiReplyTone;
+  replyLanguage: GeminiReplyLanguage;
+  customInstruction: string;
+  serverBaseUrl: string;
+}
+
 export interface AutomationScript {
   id: string;
   name: string;
