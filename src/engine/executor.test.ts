@@ -187,8 +187,11 @@ test('CI/CD workflow generator builds versioned APKs and publishes website', () 
   assert.ok(pagesYaml.includes('sha256sum *.apk'));
   assert.equal(pagesYaml.includes('cache: "npm"'), false);
   assert.ok(pagesYaml.includes('npm install --legacy-peer-deps'));
-  assert.ok(pagesYaml.includes('platforms;android-35'));
-  assert.ok(pagesYaml.includes('build-tools;35.0.0'));
+  assert.ok(
+    pagesYaml.includes(
+      'packages: platform-tools platforms;android-35 build-tools;35.0.0'
+    )
+  );
   assert.equal(pagesYaml.includes('packages: tools'), false);
 
   const signedCloudflareYaml = generateCiCdWorkflowYaml({

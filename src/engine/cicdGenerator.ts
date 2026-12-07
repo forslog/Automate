@@ -241,10 +241,7 @@ ${generateAndroidStep}
       - name: Configurer Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: |
-            platform-tools
-            platforms;android-35
-            build-tools;35.0.0
+          packages: platform-tools platforms;android-35 build-tools;35.0.0
 
       - name: Configurer Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
