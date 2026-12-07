@@ -122,10 +122,10 @@ export function generateCiCdWorkflowYaml(config: CiCdConfig): string {
   const releaseStep = config.createGitHubRelease
     ? `
       - name: Publier la Release GitHub avec l’APK versionné
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v\${{ steps.version.outputs.version_name }}
+          target_commitish: \${{ github.sha }}
           name: DroidFlow Automation v\${{ steps.version.outputs.version_name }}
           files: |
             artifacts/apk/droidflow-automation-v\${{ steps.version.outputs.version_name }}.apk

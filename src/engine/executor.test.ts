@@ -192,6 +192,12 @@ test('CI/CD workflow generator builds versioned APKs and publishes website', () 
       'packages: platform-tools platforms;android-35 build-tools;35.0.0'
     )
   );
+  assert.ok(pagesYaml.includes('softprops/action-gh-release@v2'));
+  assert.ok(pagesYaml.includes('target_commitish: ${{ github.sha }}'));
+  assert.equal(
+    pagesYaml.includes("if: startsWith(github.ref, 'refs/tags/v')"),
+    false
+  );
   assert.equal(pagesYaml.includes('packages: tools'), false);
 
   const signedCloudflareYaml = generateCiCdWorkflowYaml({

@@ -219,7 +219,7 @@ export const CiCdWorkflowView: React.FC = () => {
                 Créer une Release GitHub automatique
               </div>
               <div className="text-[11px] text-slate-500 mt-0.5">
-                Attache l’APK versionné et son SHA-256 à chaque tag <span className="font-mono">v*</span>.
+                Publie l’APK versionné et son SHA-256 dans GitHub Releases à chaque build.
               </div>
             </div>
             <input
