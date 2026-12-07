@@ -1,0 +1,6 @@
+{
+  "name": "DroidFlow Studio — Automation Android Sans Root",
+  "description": "Studio visuel de scripts d'automatisation Android via les services d'accessibilité : ouverture d'applications, navigation sur les boutons, collage de textes prédéfinis et génération de code Kotlin sans root.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,224 @@
+import React, { useMemo, useState } from 'react';
+import { Check, Copy, Download, FolderArchive, ShieldCheck } from 'lucide-react';
+import {
+  buildAndroidProjectZip,
+  generateAndroidProjectFiles,
+} from '../engine/kotlinGenerator';
+import type {
+  AutomationScript,
+  SecurityPolicy,
+  TextSnippet,
+} from '../engine/types';
+
+interface KotlinExportViewProps {
+  script: AutomationScript;
+  snippets: TextSnippet[];
+  policy: SecurityPolicy;
+}
+
+type FileTab =
+  | 'serviceKotlin'
+  | 'mainActivityKotlin'
+  | 'scriptRunnerKotlin'
+  | 'accessibilityConfigXml'
+  | 'manifestXml'
+  | 'appBuildGradleKts'
+  | 'scriptJson';
+
+const FILE_TABS: Array<{ key: FileTab; label: string; filename: string }> = [
+  {
+    key: 'serviceKotlin',
+    label: 'AutomationAccessibilityService.kt',
+    filename: 'AutomationAccessibilityService.kt',
+  },
+  {
+    key: 'mainActivityKotlin',
+    label: 'MainActivity.kt',
+    filename: 'MainActivity.kt',
+  },
+  {
+    key: 'scriptRunnerKotlin',
+    label: 'ActiveAutomationPreset.kt',
+    filename: 'ActiveAutomationPreset.kt',
+  },
+  {
+    key: 'accessibilityConfigXml',
+    label: 'accessibility_service_config.xml',
+    filename: 'accessibility_service_config.xml',
+  },
+  {
+    key: 'manifestXml',
+    label: 'AndroidManifest.xml',
+    filename: 'AndroidManifest.xml',
+  },
+  {
+    key: 'appBuildGradleKts',
+    label: 'app/build.gradle.kts',
+    filename: 'build.gradle.kts',
+  },
+  {
+    key: 'scriptJson',
+    label: 'script-export.json',
+    filename: 'droidflow-script.json',
+  },
+];
+
+export const KotlinExportView: React.FC<KotlinExportViewProps> = ({
+  script,
+  snippets,
+  policy,
+}) => {
+  const [activeTab, setActiveTab] = useState<FileTab>('serviceKotlin');
+  const [copied, setCopied] = useState(false);
+
+  const generated = useMemo(
+    () => generateAndroidProjectFiles(script, snippets, policy),
+    [script, snippets, policy]
+  );
+
+  const currentTabMeta =
+    FILE_TABS.find((t) => t.key === activeTab) ?? FILE_TABS[0];
+  const currentCode = generated[activeTab];
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(currentCode);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard API may be restricted in non-HTTPS contexts
+    }
+  };
+
+  const handleDownloadFile = () => {
+    const blob = new Blob([currentCode], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = currentTabMeta.filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadProjectZip = () => {
+    const zipBytes = buildAndroidProjectZip(script, snippets, policy);
+    const blob = new Blob([zipBytes as unknown as BlobPart], {
+      type: 'application/zip',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'droidflow-android-project.zip';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-emerald-600" aria-hidden="true" />
+            <h2 className="text-sm font-semibold text-slate-900">
+              Projet Android Studio complet (Kotlin · AccessibilityService sans root)
+            </h2>
+          </div>
+          <p className="text-xs text-slate-600">
+            Inclut le projet Gradle complet, MainActivity avec bouton d’activation Paramètres Accessibilité, le service Kotlin et votre scénario « {script.name} ».
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50"
+          >
+            {copied ? (
+              <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+            ) : (
+              <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            <span>{copied ? 'Copié' : 'Copier ce fichier'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadFile}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50"
+          >
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{currentTabMeta.filename}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadProjectZip}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700"
+          >
+            <FolderArchive className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Télécharger le projet (.zip)</span>
+          </button>
+        </div>
+      </div>
+
+      {/* File Selector + Code Viewer */}
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="px-3 pt-3 border-b border-slate-200 flex flex-wrap gap-1 bg-slate-50">
+          {FILE_TABS.map((tab) => {
+            const active = tab.key === activeTab;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setActiveTab(tab.key)}
+                className={`px-3 py-2 text-xs font-mono rounded-t-lg border-b-2 transition-colors whitespace-nowrap ${
+                  active
+                    ? 'bg-white text-slate-900 border-blue-600 font-semibold'
+                    : 'text-slate-600 border-transparent hover:text-slate-900'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <pre className="p-4 bg-slate-950 text-slate-100 text-xs font-mono overflow-x-auto leading-relaxed max-h-[540px] overflow-y-auto">
+          <code>{currentCode}</code>
+        </pre>
+      </div>
+
+      {/* End-user Activation Steps (No Root) */}
+      <div className="bg-white border border-slate-200 rounded-xl p-5">
+        <h3 className="text-sm font-semibold text-slate-900 mb-3">
+          Compilation & installation sur Android (sans root)
+        </h3>
+        <ol className="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs text-slate-700">
+          <li className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+            <div className="font-semibold text-slate-900 mb-1">
+              01. Ouvrir dans Android Studio
+            </div>
+            Décompressez le fichier .zip et ouvrez le dossier dans Android Studio (minSdk 26, aucune dépendance root).
+          </li>
+          <li className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+            <div className="font-semibold text-slate-900 mb-1">
+              02. Installer l’APK
+            </div>
+            Générez l’APK via Build → Build APK(s) et installez-le sur le smartphone de l’utilisateur final.
+          </li>
+          <li className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+            <div className="font-semibold text-slate-900 mb-1">
+              03. Activer l’accessibilité
+            </div>
+            Dans l’app, appuyez sur « Activer dans Paramètres Accessibilité » et confirmez le consentement Android.
+          </li>
+          <li className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+            <div className="font-semibold text-slate-900 mb-1">
+              04. Exécuter & arrêter
+            </div>
+            Lancez le scénario sur les apps autorisées ; appuyez sur Volume Bas à tout moment pour stopper immédiatement.
+          </li>
+        </ol>
+      </div>
+    </div>
+  );
+};

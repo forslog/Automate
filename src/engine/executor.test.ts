@@ -1,0 +1,172 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  createInitialDeviceState,
+  executeAutomationStep,
+  resolveSnippetText,
+  validateScriptSecurity,
+} from './executor';
+import {
+  DEFAULT_SECURITY_POLICY,
+  INITIAL_SNIPPETS,
+  PRESET_SCRIPTS,
+} from './presets';
+import {
+  buildAndroidProjectZip,
+  generateAndroidProjectFiles,
+} from './kotlinGenerator';
+
+test('security validator blocks non-allowlisted packages and enforces step limit', () => {
+  const unsafeScript = {
+    ...PRESET_SCRIPTS[0],
+    steps: [
+      {
+        id: 'x1',
+        type: 'LAUNCH_APP' as const,
+        label: 'App non autorisée',
+        enabled: true,
+        packageName: 'com.unknown.bankapp',
+      },
+    ],
+  };
+
+  const result = validateScriptSecurity(unsafeScript, DEFAULT_SECURITY_POLICY);
+  assert.equal(result.valid, false);
+  assert.ok(result.issues.some((i) => i.includes('com.unknown.bankapp')));
+
+  const tooManyRepeats = {
+    ...PRESET_SCRIPTS[0],
+    repeatCount: 20,
+  };
+  const limitResult = validateScriptSecurity(
+    tooManyRepeats,
+    DEFAULT_SECURITY_POLICY
+  );
+  assert.equal(limitResult.valid, false);
+  assert.ok(limitResult.issues.length >= 1);
+});
+
+test('cross-app workflow copies note text from Notes Rapides and publishes it in PubliPost Social', () => {
+  const script = PRESET_SCRIPTS[0];
+  assert.equal(script.id, 'script_cross_app_publish');
+
+  let state = createInitialDeviceState();
+  const fixedDate = new Date('2026-12-07T10:30:00Z');
+
+  for (let i = 0; i < script.steps.length; i++) {
+    const outcome = executeAutomationStep({
+      step: script.steps[i],
+      stepIndex: i,
+      state,
+      snippets: INITIAL_SNIPPETS,
+      policy: DEFAULT_SECURITY_POLICY,
+      timestampMs: 1000 + i * 200,
+      now: fixedDate,
+    });
+    assert.equal(outcome.ok, true, `Step ${i} failed: ${outcome.log.message}`);
+    state = outcome.nextState;
+  }
+
+  assert.equal(state.currentPackage, 'com.droidflow.social');
+  assert.equal(state.currentScreenId, 'feed');
+  assert.equal(state.socialPosts.length, 1);
+  assert.ok(
+    state.socialPosts[0].caption.includes('synchronisation hors-ligne')
+  );
+  assert.ok(state.socialPosts[0].caption.includes('07/12/2026'));
+});
+
+test('web browser form automation fills and submits portal ticket', () => {
+  const webScript = PRESET_SCRIPTS.find(
+    (s) => s.id === 'script_web_form_portal'
+  )!;
+  let state = createInitialDeviceState();
+  const fixedDate = new Date('2026-12-07T10:30:00Z');
+
+  for (let i = 0; i < webScript.steps.length; i++) {
+    const outcome = executeAutomationStep({
+      step: webScript.steps[i],
+      stepIndex: i,
+      state,
+      snippets: INITIAL_SNIPPETS,
+      policy: DEFAULT_SECURITY_POLICY,
+      timestampMs: 1000 + i * 200,
+      now: fixedDate,
+    });
+    assert.equal(outcome.ok, true, `Step ${i} failed: ${outcome.log.message}`);
+    state = outcome.nextState;
+  }
+
+  assert.equal(state.currentPackage, 'com.droidflow.browser');
+  assert.equal(state.browserSubmissions.length, 1);
+  assert.ok(state.browserSubmissions[0].body.includes('Demande #1'));
+});
+
+test('runtime step execution blocks non-allowlisted package launch cleanly', () => {
+  const state = createInitialDeviceState();
+  const outcome = executeAutomationStep({
+    step: {
+      id: 'bad_launch',
+      type: 'LAUNCH_APP',
+      label: 'Ouvrir app externe',
+      enabled: true,
+      packageName: 'com.unauthorized.app',
+    },
+    stepIndex: 0,
+    state,
+    snippets: INITIAL_SNIPPETS,
+    policy: DEFAULT_SECURITY_POLICY,
+    timestampMs: 500,
+  });
+
+  assert.equal(outcome.ok, false);
+  assert.equal(outcome.blockedBySecurity, true);
+  assert.equal(outcome.log.level, 'security');
+});
+
+test('snippet variable resolver substitutes date, time, counter, and clipboard', () => {
+  const state = {
+    ...createInitialDeviceState(),
+    iteration: 3,
+    clipboardText: 'REF-99',
+  };
+  const resolved = resolveSnippetText(
+    'Lot {{compteur}} le {{date}} / {{presse_papier}}',
+    state,
+    new Date(2026, 11, 7, 9, 5)
+  );
+  assert.equal(resolved, 'Lot 3 le 07/12/2026 / REF-99');
+});
+
+test('Android Studio project generator emits complete Gradle project and valid ZIP archive', () => {
+  const files = generateAndroidProjectFiles(
+    PRESET_SCRIPTS[0],
+    INITIAL_SNIPPETS,
+    DEFAULT_SECURITY_POLICY
+  );
+
+  assert.ok(
+    files.serviceKotlin.includes(
+      'class AutomationAccessibilityService : AccessibilityService()'
+    )
+  );
+  assert.ok(files.serviceKotlin.includes('Step.CopyNodeText'));
+  assert.ok(files.mainActivityKotlin.includes('ACTION_ACCESSIBILITY_SETTINGS'));
+  assert.ok(files.appBuildGradleKts.includes('minSdk = 26'));
+  assert.ok(files.manifestXml.includes('BIND_ACCESSIBILITY_SERVICE'));
+  assert.ok(files.scriptJson.includes('"rootRequired": false'));
+
+  const zipBytes = buildAndroidProjectZip(
+    PRESET_SCRIPTS[0],
+    INITIAL_SNIPPETS,
+    DEFAULT_SECURITY_POLICY
+  );
+  assert.equal(zipBytes[0], 0x50); // 'P'
+  assert.equal(zipBytes[1], 0x4b); // 'K'
+  assert.equal(zipBytes[2], 0x03);
+  assert.equal(zipBytes[3], 0x04);
+  const decoder = new TextDecoder();
+  const textPayload = decoder.decode(zipBytes);
+  assert.ok(textPayload.includes('MainActivity.kt'));
+  assert.ok(textPayload.includes('app/build.gradle.kts'));
+});
