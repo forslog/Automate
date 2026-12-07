@@ -15,6 +15,10 @@ import {
   buildAndroidProjectZip,
   generateAndroidProjectFiles,
 } from './kotlinGenerator';
+import {
+  DEFAULT_CICD_CONFIG,
+  generateCiCdWorkflowYaml,
+} from './cicdGenerator';
 
 test('security validator blocks non-allowlisted packages and enforces step limit', () => {
   const unsafeScript = {
@@ -153,6 +157,7 @@ test('Android Studio project generator emits complete Gradle project and valid Z
   assert.ok(files.serviceKotlin.includes('Step.CopyNodeText'));
   assert.ok(files.mainActivityKotlin.includes('ACTION_ACCESSIBILITY_SETTINGS'));
   assert.ok(files.appBuildGradleKts.includes('minSdk = 26'));
+  assert.ok(files.appBuildGradleKts.includes('project.findProperty("versionName")'));
   assert.ok(files.manifestXml.includes('BIND_ACCESSIBILITY_SERVICE'));
   assert.ok(files.scriptJson.includes('"rootRequired": false'));
 
@@ -169,4 +174,24 @@ test('Android Studio project generator emits complete Gradle project and valid Z
   const textPayload = decoder.decode(zipBytes);
   assert.ok(textPayload.includes('MainActivity.kt'));
   assert.ok(textPayload.includes('app/build.gradle.kts'));
+  assert.ok(textPayload.includes('.github/workflows/ci-cd.yml'));
+});
+
+test('CI/CD workflow generator builds versioned APKs and publishes website', () => {
+  const pagesYaml = generateCiCdWorkflowYaml(DEFAULT_CICD_CONFIG);
+  assert.ok(pagesYaml.includes('actions/deploy-pages@v4'));
+  assert.ok(pagesYaml.includes('gradle -p android assembleDebug'));
+  assert.ok(pagesYaml.includes('droidflow-automation-v'));
+  assert.ok(pagesYaml.includes('sha256sum *.apk'));
+
+  const signedCloudflareYaml = generateCiCdWorkflowYaml({
+    ...DEFAULT_CICD_CONFIG,
+    buildSignedRelease: true,
+    webDeployTarget: 'cloudflare-pages',
+    versionPrefix: '2.3',
+  });
+  assert.ok(signedCloudflareYaml.includes('assembleRelease'));
+  assert.ok(signedCloudflareYaml.includes('ANDROID_KEYSTORE_BASE64'));
+  assert.ok(signedCloudflareYaml.includes('cloudflare/wrangler-action@v3'));
+  assert.ok(signedCloudflareYaml.includes('VNAME="2.3.${{ github.run_number }}"'));
 });

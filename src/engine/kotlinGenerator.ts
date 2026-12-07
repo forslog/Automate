@@ -3,6 +3,10 @@ import type {
   SecurityPolicy,
   TextSnippet,
 } from './types';
+import {
+  DEFAULT_CICD_CONFIG,
+  generateCiCdWorkflowYaml,
+} from './cicdGenerator';
 import { buildZipArchive, type ZipInputFile } from './zipBuilder';
 
 export interface GeneratedAndroidFiles {
@@ -16,6 +20,7 @@ export interface GeneratedAndroidFiles {
   rootBuildGradleKts: string;
   settingsGradleKts: string;
   stringsXml: string;
+  cicdWorkflowYaml: string;
   readmeMd: string;
   scriptJson: string;
 }
@@ -551,6 +556,9 @@ ${policy.allowedPackages.map((pkg) => `        <package android:name="${pkg}" />
     id("org.jetbrains.kotlin.android")
 }
 
+val ciVersionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
+val ciVersionName = (project.findProperty("versionName") as String?) ?: "1.0.0"
+
 android {
     namespace = "com.droidflow.automation"
     compileSdk = 35
@@ -559,13 +567,29 @@ android {
         applicationId = "com.droidflow.automation"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = ciVersionCode
+        versionName = ciVersionName
+    }
+
+    signingConfigs {
+        create("release") {
+            val keystoreFile = file("release-keystore.jks")
+            if (keystoreFile.exists()) {
+                storeFile = keystoreFile
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            val keystoreFile = file("release-keystore.jks")
+            if (keystoreFile.exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
@@ -576,6 +600,10 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+}
+
+base {
+    archivesName.set("droidflow-automation-v$ciVersionName")
 }
 
 dependencies {
@@ -610,6 +638,11 @@ rootProject.name = "DroidFlowAutomation"
 include(":app")
 `;
 
+  const cicdWorkflowYaml = generateCiCdWorkflowYaml({
+    ...DEFAULT_CICD_CONFIG,
+    androidProjectDir: '.',
+  });
+
   const readmeMd = `# DroidFlow Automation — Projet Android Studio (Sans Root)
 
 Ce dossier est un projet Android Studio complet prêt à compiler et installer sur un appareil Android 8.0+ (API 26+) **sans aucun droit Root**.
@@ -625,6 +658,9 @@ Ce dossier est un projet Android Studio complet prêt à compiler et installer s
 3. Installez et ouvrez **DroidFlow Automation** sur le téléphone.
 4. Appuyez sur **1. Activer dans Paramètres Accessibilité** et autorisez le service.
 5. Revenez dans l’application et appuyez sur **2. Exécuter le scénario** (appuyez sur **Volume Bas** à tout moment pour un arrêt d’urgence).
+
+## CI/CD GitHub Actions inclus
+Le fichier \`.github/workflows/ci-cd.yml\` compile automatiquement des APK versionnés (\`droidflow-automation-v1.0.<run_number>.apk\`) à chaque push ou tag \`v*\`.
 `;
 
   const scriptJson = JSON.stringify(
@@ -652,6 +688,7 @@ Ce dossier est un projet Android Studio complet prêt à compiler et installer s
     rootBuildGradleKts,
     settingsGradleKts,
     stringsXml,
+    cicdWorkflowYaml,
     readmeMd,
     scriptJson,
   };
@@ -665,6 +702,7 @@ export function buildAndroidProjectZip(
   const files = generateAndroidProjectFiles(script, snippets, policy);
   const zipEntries: ZipInputFile[] = [
     { path: 'README.md', content: files.readmeMd },
+    { path: '.github/workflows/ci-cd.yml', content: files.cicdWorkflowYaml },
     { path: 'settings.gradle.kts', content: files.settingsGradleKts },
     { path: 'build.gradle.kts', content: files.rootBuildGradleKts },
     { path: 'app/build.gradle.kts', content: files.appBuildGradleKts },

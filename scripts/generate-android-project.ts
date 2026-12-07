@@ -1,0 +1,42 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  DEFAULT_SECURITY_POLICY,
+  INITIAL_SNIPPETS,
+  PRESET_SCRIPTS,
+} from '../src/engine/presets';
+import { generateAndroidProjectFiles } from '../src/engine/kotlinGenerator';
+
+const outDir = path.resolve(process.cwd(), 'android');
+const files = generateAndroidProjectFiles(
+  PRESET_SCRIPTS[0],
+  INITIAL_SNIPPETS,
+  DEFAULT_SECURITY_POLICY
+);
+
+const fileMap: Record<string, string> = {
+  'README.md': files.readmeMd,
+  'settings.gradle.kts': files.settingsGradleKts,
+  'build.gradle.kts': files.rootBuildGradleKts,
+  'app/build.gradle.kts': files.appBuildGradleKts,
+  'app/src/main/AndroidManifest.xml': files.manifestXml,
+  'app/src/main/java/com/droidflow/automation/MainActivity.kt':
+    files.mainActivityKotlin,
+  'app/src/main/java/com/droidflow/automation/service/AutomationAccessibilityService.kt':
+    files.serviceKotlin,
+  'app/src/main/java/com/droidflow/automation/service/ActiveAutomationPreset.kt':
+    files.scriptRunnerKotlin,
+  'app/src/main/res/layout/activity_main.xml': files.activityMainXml,
+  'app/src/main/res/xml/accessibility_service_config.xml':
+    files.accessibilityConfigXml,
+  'app/src/main/res/values/strings.xml': files.stringsXml,
+  'droidflow-script.json': files.scriptJson,
+};
+
+for (const [relPath, content] of Object.entries(fileMap)) {
+  const fullPath = path.join(outDir, relPath);
+  fs.mkdirSync(path.dirname(fullPath), { recursive: true });
+  fs.writeFileSync(fullPath, content, 'utf8');
+}
+
+console.log(`Generated Android Gradle project in ${outDir}`);

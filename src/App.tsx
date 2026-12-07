@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Play, Square } from 'lucide-react';
 import { AndroidSimulator } from './components/AndroidSimulator';
+import { CiCdWorkflowView } from './components/CiCdWorkflowView';
 import { KotlinExportView } from './components/KotlinExportView';
 import { ScriptEditorView } from './components/ScriptEditorView';
 import { SecurityPolicyView } from './components/SecurityPolicyView';
@@ -26,7 +27,7 @@ import type {
   TextSnippet,
 } from './engine/types';
 
-type ActiveView = 'editor' | 'snippets' | 'kotlin' | 'security';
+type ActiveView = 'editor' | 'snippets' | 'kotlin' | 'cicd' | 'security';
 
 const STORAGE_KEYS = {
   scripts: 'droidflow_scripts_v2',
@@ -444,6 +445,7 @@ export default function App() {
     { id: 'editor', label: 'Éditeur' },
     { id: 'snippets', label: 'Textes prédéfinis' },
     { id: 'kotlin', label: 'Code Kotlin' },
+    { id: 'cicd', label: 'CI/CD' },
     { id: 'security', label: 'Sécurité' },
   ];
 
@@ -543,6 +545,8 @@ export default function App() {
                 'Bibliothèque de textes prédéfinis'}
               {activeView === 'kotlin' &&
                 'Export du service AccessibilityService (Kotlin)'}
+              {activeView === 'cicd' &&
+                'Workflow CI/CD : APK versionnés & publication web'}
               {activeView === 'security' &&
                 'Politique de sécurité & exécution sans root'}
             </h1>
@@ -625,6 +629,8 @@ export default function App() {
             policy={securityPolicy}
           />
         )}
+
+        {activeView === 'cicd' && <CiCdWorkflowView />}
 
         {activeView === 'security' && (
           <SecurityPolicyView
