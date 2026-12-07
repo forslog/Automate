@@ -121,6 +121,13 @@ class AutomationAccessibilityService : AccessibilityService() {
         @Volatile
         var instance: AutomationAccessibilityService? = null
             private set
+
+        @Volatile
+        private var connectionListener: ((Boolean) -> Unit)? = null
+
+        fun setConnectionListener(listener: ((Boolean) -> Unit)?) {
+            connectionListener = listener
+        }
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -129,12 +136,21 @@ class AutomationAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        mainHandler.post { connectionListener?.invoke(true) }
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
         stopAutomation()
         instance = null
+        mainHandler.post { connectionListener?.invoke(false) }
         return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        stopAutomation()
+        instance = null
+        mainHandler.post { connectionListener?.invoke(false) }
+        super.onDestroy()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -189,6 +205,12 @@ class AutomationAccessibilityService : AccessibilityService() {
         val step = steps[stepIdx]
         executedStepsCount++
 
+        if (step is Step.WaitForNode) {
+            val deadline = System.currentTimeMillis() + step.timeoutMs
+            waitForNodeAsync(step, deadline, steps, stepIdx, iteration, maxIterations)
+            return
+        }
+
         val delayAfterMs = when (step) {
             is Step.LaunchApp -> {
                 if (ENFORCE_ALLOWLIST && !ALLOWED_PACKAGES.contains(step.packageName)) {
@@ -201,10 +223,7 @@ class AutomationAccessibilityService : AccessibilityService() {
                 if (launchIntent != null) startActivity(launchIntent)
                 950L
             }
-            is Step.WaitForNode -> {
-                waitForNode(step.by, step.query, step.timeoutMs)
-                MIN_HUMAN_DELAY_MS
-            }
+            is Step.WaitForNode -> MIN_HUMAN_DELAY_MS
             is Step.ClickNode -> {
                 findNode(step.by, step.query)?.let { target ->
                     performSafeClick(target)
@@ -246,6 +265,28 @@ class AutomationAccessibilityService : AccessibilityService() {
         )
     }
 
+    private fun waitForNodeAsync(
+        step: Step.WaitForNode,
+        deadlineMs: Long,
+        steps: List<Step>,
+        stepIdx: Int,
+        iteration: Int,
+        maxIterations: Int
+    ) {
+        if (!isRunning.get()) return
+        if (findNode(step.by, step.query) != null || System.currentTimeMillis() >= deadlineMs) {
+            mainHandler.postDelayed(
+                { runNextStep(steps, stepIdx + 1, iteration, maxIterations) },
+                MIN_HUMAN_DELAY_MS
+            )
+            return
+        }
+        mainHandler.postDelayed(
+            { waitForNodeAsync(step, deadlineMs, steps, stepIdx, iteration, maxIterations) },
+            150L
+        )
+    }
+
     private fun findNode(by: SelectorType, query: String): AccessibilityNodeInfo? {
         val root = rootInActiveWindow ?: return null
         val activePkg = root.packageName?.toString()
@@ -269,15 +310,6 @@ class AutomationAccessibilityService : AccessibilityService() {
             if (match != null) return match
         }
         return null
-    }
-
-    private fun waitForNode(by: SelectorType, query: String, timeoutMs: Long): Boolean {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < deadline && isRunning.get()) {
-            if (findNode(by, query) != null) return true
-            Thread.sleep(150L)
-        }
-        return false
     }
 
     private fun performSafeClick(node: AccessibilityNodeInfo): Boolean {
@@ -362,10 +394,15 @@ ${stepsDsl}
   const mainActivityKotlin = `package com.droidflow.automation
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.database.ContentObserver
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
+import android.text.TextUtils
 import android.view.View
 import android.view.accessibility.AccessibilityManager
 import android.widget.Button
@@ -385,6 +422,21 @@ class MainActivity : AppCompatActivity() {
     private lateinit var openSettingsBtn: Button
     private lateinit var runBtn: Button
     private lateinit var stopBtn: Button
+
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private var accessibilityManager: AccessibilityManager? = null
+
+    private val accessibilityStateListener =
+        AccessibilityManager.AccessibilityStateChangeListener {
+            refreshServiceStatus()
+        }
+
+    private val settingsObserver = object : ContentObserver(uiHandler) {
+        override fun onChange(selfChange: Boolean) {
+            super.onChange(selfChange)
+            refreshServiceStatus()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -415,6 +467,7 @@ class MainActivity : AppCompatActivity() {
         runBtn = findViewById(R.id.btn_start_script)
         stopBtn = findViewById(R.id.btn_stop_script)
 
+        accessibilityManager = getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
         scriptTitleText.text = getString(R.string.active_script_label, ActiveAutomationPreset.scriptTitle)
 
         openSettingsBtn.setOnClickListener {
@@ -423,12 +476,20 @@ class MainActivity : AppCompatActivity() {
 
         runBtn.setOnClickListener {
             val service = AutomationAccessibilityService.instance
-            if (service == null || !isAccessibilityEnabled()) {
-                Toast.makeText(
-                    this,
-                    "Activez d'abord DroidFlow Automation dans Paramètres > Accessibilité.",
-                    Toast.LENGTH_LONG
-                ).show()
+            if (service == null) {
+                if (isEnabledInSystemSettings()) {
+                    Toast.makeText(
+                        this,
+                        "Le service est activé mais Android ne l'a pas encore lié. Désactivez puis réactivez DroidFlow Automation dans Accessibilité.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    Toast.makeText(
+                        this,
+                        "Activez d'abord DroidFlow Automation dans Paramètres > Accessibilité.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 return@setOnClickListener
             }
@@ -442,23 +503,98 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        val enabled = isAccessibilityEnabled()
-        statusText.text = if (enabled) {
-            "Service d'accessibilité actif (Sans root)"
-        } else {
-            "Service d'accessibilité inactif — activation requise"
+    override fun onStart() {
+        super.onStart()
+        AutomationAccessibilityService.setConnectionListener {
+            refreshServiceStatus()
         }
-        runBtn.isEnabled = enabled
     }
 
-    private fun isAccessibilityEnabled(): Boolean {
-        val am = getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
-        val enabledServices = am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-        return enabledServices.any {
-            it.resolveInfo.serviceInfo.packageName == packageName &&
-                it.resolveInfo.serviceInfo.name == AutomationAccessibilityService::class.java.name
+    override fun onStop() {
+        AutomationAccessibilityService.setConnectionListener(null)
+        super.onStop()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        accessibilityManager?.addAccessibilityStateChangeListener(accessibilityStateListener)
+        try {
+            contentResolver.registerContentObserver(
+                Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES),
+                false,
+                settingsObserver
+            )
+        } catch (_: SecurityException) {
+        }
+        refreshServiceStatus()
+        // Certains appareils (ColorOS, MIUI, HyperOS) lient le service quelques instants après onResume
+        uiHandler.postDelayed({ refreshServiceStatus() }, 350L)
+        uiHandler.postDelayed({ refreshServiceStatus() }, 1000L)
+    }
+
+    override fun onPause() {
+        uiHandler.removeCallbacksAndMessages(null)
+        accessibilityManager?.removeAccessibilityStateChangeListener(accessibilityStateListener)
+        try {
+            contentResolver.unregisterContentObserver(settingsObserver)
+        } catch (_: Exception) {
+        }
+        super.onPause()
+    }
+
+    private fun refreshServiceStatus() {
+        val connected = AutomationAccessibilityService.instance != null
+        val enabledInSettings = connected || isEnabledInSystemSettings()
+
+        statusText.text = when {
+            connected -> "Service d'accessibilité actif et connecté (Sans root)"
+            enabledInSettings -> "Service activé dans Paramètres — connexion système en cours…"
+            else -> "Service d'accessibilité inactif — activation requise"
+        }
+        runBtn.isEnabled = enabledInSettings
+    }
+
+    private fun isEnabledInSystemSettings(): Boolean {
+        val expectedComponent = ComponentName(this, AutomationAccessibilityService::class.java)
+
+        val am = accessibilityManager
+        if (am != null) {
+            val enabledServices = am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            val matchedInManager = enabledServices.any { info ->
+                val svcInfo = info.resolveInfo?.serviceInfo
+                val byResolveInfo = if (svcInfo != null) {
+                    val fullName = if (svcInfo.name.startsWith(".")) {
+                        svcInfo.packageName + svcInfo.name
+                    } else {
+                        svcInfo.name
+                    }
+                    svcInfo.packageName == packageName && fullName == expectedComponent.className
+                } else {
+                    false
+                }
+                val parsedId = ComponentName.unflattenFromString(info.id)
+                byResolveInfo || parsedId == expectedComponent
+            }
+            if (matchedInManager) return true
+        }
+
+        return try {
+            val enabledValue = Settings.Secure.getString(
+                contentResolver,
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+            ) ?: return false
+            val splitter = TextUtils.SimpleStringSplitter(':')
+            splitter.setString(enabledValue)
+            while (splitter.hasNext()) {
+                val entry = splitter.next()
+                val parsed = ComponentName.unflattenFromString(entry)
+                if (parsed == expectedComponent) {
+                    return true
+                }
+            }
+            false
+        } catch (_: Exception) {
+            false
         }
     }
 }
@@ -579,7 +715,7 @@ ${policy.allowedPackages.map((pkg) => `        <package android:name="${pkg}" />
 
         <service
             android:name=".service.AutomationAccessibilityService"
-            android:exported="false"
+            android:exported="true"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
