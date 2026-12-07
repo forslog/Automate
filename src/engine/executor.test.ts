@@ -181,6 +181,8 @@ test('Android Studio project generator emits complete Gradle project and valid Z
 
 test('CI/CD workflow generator builds versioned APKs and publishes website', () => {
   const pagesYaml = generateCiCdWorkflowYaml(DEFAULT_CICD_CONFIG);
+  assert.ok(pagesYaml.includes('actions/upload-pages-artifact@v4'));
+  assert.ok(pagesYaml.includes('needs: prepare-pages'));
   assert.ok(pagesYaml.includes('actions/deploy-pages@v4'));
   assert.ok(pagesYaml.includes('gradle -p android assembleDebug'));
   assert.ok(pagesYaml.includes('droidflow-automation-v'));

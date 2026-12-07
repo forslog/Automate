@@ -136,16 +136,14 @@ export function generateCiCdWorkflowYaml(config: CiCdConfig): string {
   let deployJob = '';
   if (!isRootAndroid && config.webDeployTarget === 'github-pages') {
     deployJob = `
-  publish-website:
-    name: Publier le site web & APK
+  prepare-pages:
+    name: Préparer l’artefact GitHub Pages
     needs: [test-and-build-website, build-versioned-apk]
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       pages: write
       id-token: write
-    environment:
-      name: github-pages
-      url: \${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Télécharger le build web
         uses: actions/download-artifact@v4
@@ -163,10 +161,23 @@ export function generateCiCdWorkflowYaml(config: CiCdConfig): string {
         uses: actions/configure-pages@v5
 
       - name: Uploader l’artefact Pages
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v4
         with:
+          name: github-pages
           path: dist
 
+  publish-website:
+    name: Publier le site web & APK
+    needs: prepare-pages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: \${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Déployer sur GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
